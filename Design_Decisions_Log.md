@@ -1,0 +1,283 @@
+# Design Decisions Log — CCPA Privacy Compliance RAG Assistant
+
+MSDS 453 Final Project · Vishal Dhull & Mohamed Shahul Hameed
+Started: 2026-11-29
+
+This log is our record of what we chose at each step and every method we considered but didn't use, with the reason. When we change a decision, we add a line to the changelog at the bottom instead of deleting the old reasoning.
+The "Considered, not used" sections can go almost directly into the report's limitations and future-work sections.
+
+---
+
+## Final pipeline (the experiment ladder)
+
+Each condition adds exactly one component on top of the previous one. All conditions use the same generator LLM and the same prompt.
+
+| ID | Condition | What changes |
+|----|-----------|--------------|
+| C0 | Baseline | Fixed 400-token chunks (50-token overlap), dense retrieval, top-5 to the LLM |
+| C1 | + Section-aware chunking | Subsection-level chunks, each with a section breadcrumb header |
+| C2 | + Hybrid retrieval | BM25 + dense, fused with Reciprocal Rank Fusion |
+| C3 | + Reranking | Top-30 fused candidates → cross-encoder → top-5 |
+| C4 | + Parent-section expansion | The LLM sees the full parent section of each top child chunk |
+| C5 | + NLI verification | Unsupported answer sentences are removed |
+| C6 | + Decline classifier | Logistic regression decides answer vs. decline |
+
+---
+
+## 0. Compute constraint (applies to every step)
+
+**Constraint:** Everything must run on our own laptops (no GPU server). Model choices and pipeline design below are made with this in mind.
+
+**Chosen strategy:**
+- **Small local models only** for embedding, reranking and NLI (each roughly 300M parameters or less), running on CPU or on Apple Silicon's GPU (`device="mps"`).
+- **Generator and judge LLMs run through an API.** Our laptops only send requests, so they do no heavy computing for these.
+- **Compute once, reuse everywhere:**
+  - Chunk and embed the corpus once.
+  - Run retrieval and reranking once per question; C3–C6 reuse those results.
+  - Generate answers only for C0–C4. **C5 and C6 are post-processing on C4's answers**, so they need no new LLM calls.
+- **Cache everything to disk** (JSONL/NumPy), so a crash or rerun never repeats finished work.
+- **Develop on the 40 dev questions; run the 80 test questions once at the end.**
+
+**Rough budget:**
+- Embedding a few thousand chunks with bge-base takes a few minutes.
+- Reranking 120 questions × 30 candidates takes about 5–15 minutes on CPU.
+- NLI on ~600–1,000 sentence–premise pairs takes about 5–10 minutes.
+- About 600 generator calls (5 conditions × 120 questions) and about 840 judge calls. With a small API model, cost should stay low; check current pricing before the runs.
+
+**Considered, not used:**
+- **Running a local 7–8B LLM (Ollama / llama.cpp) as the generator or judge.** It's free per call, but on a laptop it takes several seconds or more per answer, uses most of the RAM, and follows citation instructions less reliably. We keep it only as an emergency fallback.
+- **Colab / Kaggle GPU as the main environment.** Sessions time out and lose state. We keep it only as a backup if a laptop is too slow for a one-off batch.
+
+---
+
+## 0b. Methods we wanted to use but couldn't because of compute
+
+These are what we would have used with a GPU server or a larger budget. Each one was dropped **because of compute or cost, not because it was a worse method for this task.** This section is the source for the "ideal setup / limitations" part of the report and for our discussion with the professor.
+
+### Rejected purely because of compute or cost
+
+| Step | Ideal method (with more compute) | What we used instead | Why we didn't use the ideal |
+|------|----------------------------------|----------------------|------------------------------|
+| Reranking | `BAAI/bge-reranker-v2-m3` (~570M), or an LLM-based listwise reranker | `bge-reranker-base` (~280M) | v2-m3 is about 2× slower on a laptop. An LLM reranker adds ~30 LLM calls per question. |
+| NLI verification | `DeBERTa-v3-large` NLI (~435M) or Bespoke-MiniCheck-7B | `DeBERTa-v3-base` NLI (~184M) | Large is about 2–3× slower on CPU. A 7B checker doesn't run practically on a laptop. |
+| Embeddings | `bge-large-en-v1.5` / e5-large / a 7B LLM-based embedder (e.g. gte-Qwen) | `bge-base-en-v1.5` (~110M) | Larger embedders are much slower to index and to query on CPU. |
+| Generator | Large open-weight model (e.g. a 70B Llama/Qwen) run locally, fully reproducible, or a frontier API model | Small/mid-tier API model | 70B needs server GPUs. Frontier API calls cost much more across ~600 answers. |
+| Self-RAG style generation | Fine-tune a generator with reflection tokens (Asai et al. 2024) | Prompted generation + separate NLI check | Fine-tuning needs GPU training time we don't have. |
+| Verification by sampling | SelfCheckGPT (5–10 generations per question) | Single generation + NLI | 5–10× more LLM calls. |
+| Statistical robustness | Several runs per condition (different seeds/temperatures) and a larger test set (~300 questions) | One run at temperature 0, 80 test questions | Each extra run multiplies API cost and hand-labelling time. |
+
+### Partly because of compute (other reasons too)
+
+Mention these honestly as *mixed* reasons, not as compute-only.
+
+| Method | Compute reason | Other reason |
+|--------|----------------|--------------|
+| ColBERT / SPLADE learned retrieval | Heavier indexing and inference | BM25 is the more explainable standard for exact legal terms |
+| Late chunking | Needs a long-context embedding model | Little expected gain on already-structured text |
+| HyDE / multi-query rewriting | Extra LLM calls per question | Adds randomness before retrieval and muddies the step-by-step comparison |
+
+### Not compute-related (don't claim these as compute limits)
+
+- **Proposition chunking:** paraphrasing risks losing legal meaning.
+- **Semantic chunking:** split points come out arbitrary on statute text.
+- **Fine-tuning the embedder:** not enough labelled data.
+- **LangChain / LlamaIndex:** too much is hidden for a controlled comparison.
+
+### Summary for the professor (draft)
+
+> Given laptop-only compute, we used small local models (≤ ~300M parameters) for retrieval, reranking and verification, and a small API model for generation. With more compute, our ideal pipeline would use a larger reranker (bge-reranker-v2-m3 or an LLM reranker), a stronger grounding checker (DeBERTa-v3-large or MiniCheck-7B), a larger embedding model, a locally hosted large open-weight generator for full reproducibility, and multiple runs over a larger test set. We expect these to raise absolute scores. The *relative* contribution of each pipeline step, which is the focus of our study, should still be measurable with the smaller models.
+
+---
+
+## 1. Corpus & source documents
+
+**Chosen:** The CPPA-published PDFs of the CCPA statute and the CCPA Regulations, both effective 2026-01-01. Only these two documents go into the retrieval index. The CPPA updates page and the CA DOJ guidance are used only to help write questions.
+
+**Considered, not used:**
+- **Statute HTML from leginfo.legislature.ca.gov.** It's cleaner to parse, but it shows whatever version is current, which can change. The CPPA PDF is fixed to a known effective date. We may still use the HTML to check our parsing by hand.
+- **Including the DOJ guidance and FAQs in the index.** They're easier to read, but they aren't the law, and indexing them would blur what "grounded in the official text" means.
+- **Adding other privacy laws (GDPR, other US states).** Out of scope. We use them only to write unanswerable questions.
+- **Older CCPA versions (before 2026).** Mixing versions would lead to wrong answers. The "effective date" in each chunk's metadata is there to keep versions apart.
+
+## 2. PDF parsing & cleaning
+
+**Chosen:** Extract the text with PyMuPDF. Remove repeated headers, footers and page numbers using regex. Detect section headings (`§ 1798.xxx`, `§ 7xxx`) and subsection markers (`(a)`, `(1)`, `(A)`) with regex. Keep cross-references, exceptions, negation words and capitalization. Spot-check the output against the PDF by hand.
+
+**Considered, not used:**
+- **pdfplumber / unstructured.io / Docling.** All workable. PyMuPDF is fast and good enough for text-only PDFs. If PyMuPDF garbles the layout, we'll try Docling.
+- **LlamaParse or other LLM/cloud parsers.** They cost money and are a black box. The documents are plain text, so we don't need them.
+- **OCR (Tesseract).** Not needed. The PDFs have a real text layer.
+- **Stop-word removal, lowercasing everything, stemming for the generator's input.** These would remove "not", "except", "unless" and similar words that carry legal meaning. Light normalization happens only inside the BM25 tokenizer.
+
+## 3. Chunking
+
+**Chosen (C1):** Hierarchical, structure-aware chunks.
+- **Child chunks** are subsections (`(a)`, `(b)`, …). Tiny ones (under ~50 tokens) are merged with their neighbours. Large ones (over ~350 tokens) are split on paragraph markers with a small overlap.
+- Each child chunk starts with a breadcrumb, e.g. `CCPA § 1798.105(d) — Consumers' Right to Delete Personal Information`.
+- **Parent** = the full section. The LLM sees it in C4.
+- Metadata for each chunk: source URL, statute or regulation, section, subsection, effective date, parent id.
+
+**Baseline chunking (C0):** fixed 400 tokens with a 50-token overlap (a sliding window).
+
+**Considered, not used:**
+- **Semantic chunking** (split where similarity between neighbouring sentences drops). Neighbouring statute subsections all sound alike, so the split points come out arbitrary, and the section structure already marks topic changes. Published comparisons (e.g. Qu et al. 2024, "Is Semantic Chunking Worth the Computational Cost?") show little or no gain over fixed-size chunks.
+- **Proposition chunking** (Dense X Retrieval, Chen et al. 2023), where an LLM rewrites the text into short standalone facts. The paraphrasing can lose exceptions and negations and break cross-references. It also means retrieving LLM-written text instead of the statute, makes citations harder to trace, and adds cost. Listed as future work.
+- **Anthropic-style "contextual retrieval"** (an LLM writes a context blurb for each chunk). Our breadcrumb header does the same job without an LLM, without cost and without extra variation in results.
+- **Late chunking / sentence-level chunks.** Sentence-level chunks are too small to carry legal conditions. Late chunking needs a long-context embedding model and adds complexity without a clear benefit for structured text.
+- **Larger fixed chunks (800–1000 tokens).** Fewer boundary cuts, but more noise per chunk and less precise citations. Parent expansion (C4) gives the LLM wider context without this cost.
+
+## 4. Dense retrieval (embeddings & index)
+
+**Chosen:** `BAAI/bge-base-en-v1.5` through sentence-transformers, using the recommended query instruction prefix. Exact cosine search with FAISS `IndexFlatIP`. The corpus is only a few thousand chunks, so no approximate search is needed.
+
+**Considered, not used:**
+- **bge-large / e5-large / gte-large.** Possibly slightly better, but slower. We can swap one in later if dense recall is clearly the bottleneck.
+- **Paid embedding APIs (OpenAI, Voyage, Cohere).** Cost money, and versions can change silently. Local models are reproducible.
+- **Legal-domain BERT (e.g. Legal-BERT).** Not trained for retrieval, so it usually does worse than general retrieval models out of the box.
+- **Fine-tuning the embedder.** Not enough labelled data (40–60 dev questions), and it would leak the eval design into the model.
+- **Vector databases (Pinecone, Chroma, Weaviate, Qdrant).** Overkill at this scale. A flat FAISS index is exact and simpler.
+
+## 5. Sparse retrieval & fusion
+
+**Chosen (C2):** BM25 (`bm25s` or `rank_bm25`) with a custom tokenizer that keeps section numbers like `1798.100` and `7001` as single tokens. Fusion: Reciprocal Rank Fusion with k = 60 over the top-50 from each retriever.
+
+**Considered, not used:**
+- **Weighted score fusion (α·dense + (1−α)·BM25).** Needs score normalization and tuning α on 40 dev questions, which risks overfitting. RRF needs no tuning (Cormack et al. 2009).
+- **SPLADE / learned sparse retrieval.** Better than BM25 in benchmarks, but heavier. BM25 is the standard, explainable choice for exact legal terms.
+- **BM25F (field weights for headings).** A small gain for extra complexity. The breadcrumb text already gives headings extra weight.
+
+## 6. Query processing
+
+**Chosen:** No query rewriting. The user's question goes straight to retrieval.
+
+**Considered, not used:**
+- **HyDE (generate a hypothetical answer, then embed it).** Could help with plain-language vs. legal-language mismatch, but it adds an LLM call and randomness before retrieval, which muddies the ablation.
+- **Multi-query / query expansion.** Same reason. Hybrid retrieval plus reranking already address the vocabulary mismatch.
+- **Query decomposition for multi-part questions.** Useful but complex. Future work, and a likely source of errors to discuss in error analysis.
+
+## 7. Reranking
+
+**Chosen (C3):** Cross-encoder `BAAI/bge-reranker-base` (~280M parameters, runs on a laptop CPU or MPS). Rerank the top-30 fused candidates and keep the top-5. Scores are computed once per question and cached.
+
+**Considered, not used:**
+- **`BAAI/bge-reranker-v2-m3` (~570M).** Somewhat stronger, but about twice as slow on a laptop. Swap it in only if reranking turns out to be the main bottleneck on dev.
+- **`cross-encoder/ms-marco-MiniLM-L-6-v2` (~22M).** Very fast but weaker. Fallback if a teammate's laptop struggles.
+- **Cohere Rerank API.** Paid and a black box.
+- **LLM-as-reranker (listwise/pointwise prompting).** Expensive and slow, and it adds LLM randomness to retrieval.
+- **ColBERT (late interaction).** Strong, but more setup. A cross-encoder over 30 candidates is cheap at our scale.
+
+## 8. Context construction (parent-child expansion)
+
+**Chosen (C4):** For each of the top-5 child chunks, add its parent section, removing duplicates when several children share a parent. If a parent is over ~1,500 tokens, include the child plus its neighbouring subsections instead of the whole section. Citations are scored at the **section** level, with subsection accuracy reported as a secondary number.
+
+**Considered, not used:**
+- **Following cross-references automatically** (e.g. "as defined in Section 1798.140" → also retrieve 1798.140). Directly relevant to legal text, but complex. Deferred: we'll count how many errors come from unfollowed cross-references and report it as future work.
+- **Always sending whole sections (no child level).** Makes retrieval less precise. The child/parent split gives precise retrieval and complete context.
+- **Sliding window only (no parent).** Doesn't guarantee that exceptions in a sibling subsection come along.
+
+## 9. Generation
+
+**Chosen:** One generator LLM, pinned to an exact model version, temperature 0, with the same prompt in every condition. The prompt says to:
+- answer only from the provided context
+- cite every sentence in the form `[§ 1798.105(d)]`
+- say "The provided CCPA text does not address this" when the context doesn't contain the answer
+- include the "not legal advice" disclaimer
+
+All outputs are cached to JSONL so reruns cost nothing.
+
+**Considered, not used:**
+- **Different prompts per condition.** Would confuse the effect of the prompt with the effect of each component.
+- **Fine-tuning the generator / Self-RAG reflection tokens.** Needs training data and compute we don't have. We cite Self-RAG as related work.
+- **Local open-weight generator (Llama/Qwen 7–8B).** Fully reproducible and free, but slow on a laptop (600 answers plus re-runs) and weaker at following citation instructions. Fallback only if the API budget becomes a problem.
+- **A large frontier model as the generator.** Better answers but higher cost per call. A small/mid-tier model keeps cost low and leaves more room for the retrieval components to show their effect.
+
+## 10. Answer verification (NLI)
+
+**Chosen (C5):** Split the answer into sentences. For each sentence, the premise is its cited chunk(s), split into windows of 512 tokens or fewer, taking the highest entailment score across windows. NLI model: `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (~184M parameters, fine on a laptop). Remove any sentence whose entailment probability is below a threshold tuned on dev. If every sentence is removed, the system declines. This step runs on C4's cached answers, so it needs no new LLM calls.
+
+**Considered, not used:**
+- **`DeBERTa-v3-large-mnli-fever-anli-ling-wanli` (~435M).** More accurate NLI, but about 2–3× slower on a laptop. Try it on dev only if the base model misses obvious unsupported claims.
+- **MiniCheck (Tang et al. 2024)**, a checker built specifically for whether text is grounded in documents. Could be more accurate than general NLI. **Try it on dev as a drop-in swap.** If it's clearly better, adopt it and record that here.
+- **LLM-as-verifier / self-critique.** Uses the same kind of model that made the error, costs more, and is less transparent.
+- **SelfCheckGPT (consistency across samples).** Needs several generations per question. It also checks consistency, not grounding in the source.
+- **Regenerating the answer instead of deleting sentences.** Could read better, but makes the effect of this step harder to measure.
+
+## 11. Decline (abstention) classifier
+
+**Chosen (C6):** L2-regularized logistic regression on standardized features:
+- top-1 reranker score; the gap between the top-1 and top-2 scores; mean of the top-5 reranker scores
+- top BM25 score; top dense cosine score
+- fraction of answer sentences that pass NLI; mean entailment score
+- whether the LLM itself said "not addressed"
+- overlap between the question's key terms and the retrieved text
+
+Train on dev only, using leave-one-out or 5-fold cross-validation to pick the regularization strength and decision threshold. Report the coefficients to show which signals predict missing evidence.
+
+**Data fix:** 40 dev questions contain only ~12 unanswerable ones, which is too few. Add **~40 LLM-drafted, human-checked dev-only questions** (half unanswerable) for classifier training. They must never touch the test set.
+
+**Considered, not used:**
+- **A single threshold on the reranker score.** Simpler, and a useful sanity-check baseline to report, but it ignores the verification signals.
+- **Gradient boosting / random forest.** Overfits on ~80 examples, and the results are harder to interpret.
+- **Trusting only the LLM's own refusal.** Known to be unreliable, but kept as one feature.
+- **Conformal prediction.** Gives a formal guarantee, but is overkill for 80 test questions.
+- **Corrective RAG-style web fallback.** Contradicts our "official text only" rule.
+
+## 12. Evaluation dataset
+
+**Chosen:**
+- ~120 hand-written questions: ~85 answerable, ~35 unanswerable.
+- Split 40 dev / 80 test, stratified by question type, plus the extra dev-only classifier set above.
+- **Answerable types:**
+  - direct lookup
+  - exception or negation ("When can a business refuse…")
+  - definitions
+  - multiple sections
+  - provisions new in 2026 (ADMT, risk assessments, cybersecurity audits)
+- **Unanswerable types:**
+  - other laws (GDPR, Virginia)
+  - plausible-sounding provisions that don't exist
+  - company-specific facts
+  - questions that need legal judgment
+- Each question records its gold section(s), subsection(s), a reference answer, its type, and who wrote it.
+- About 20 questions are labelled by both of us to check agreement.
+
+**Considered, not used:**
+- **Questions fully generated by an LLM.** Risk of being too easy and matching the model's own wording. Used only for the extra classifier-training set, after human review.
+- **Reusing PrivacyQA / LegalBench-RAG.** Different documents, and they don't cover 2026 law. They stay as related work.
+
+## 13. Metrics & statistics
+
+**Chosen:**
+- **Retrieval:** Recall@5 and MRR, at the section level.
+- **Correctness:** an LLM judge from a **different model family than the generator** scores each answer correct, partial or incorrect against the reference. We both hand-score ~30 answers, and report the judge's agreement with us (Cohen's κ).
+- **Unsupported claims:** counted per answer using the RAGTruth categories.
+- **Citations:** precision (primary) and recall (secondary).
+- **Declining:** precision, recall and F1 on unanswerable questions, plus the rate of wrongly declining answerable ones.
+- **Statistics:** paired bootstrap over questions (10,000 resamples), 95% confidence intervals for each step (C_n vs C_{n−1}) and for C6 vs C0.
+- Also log latency and cost per condition.
+
+**Considered, not used:**
+- **The RAGAS library as the main metrics.** Its scores depend on an LLM and are harder to interpret. We borrow its ideas but compute our own transparent metrics.
+- **BLEU / ROUGE / BERTScore.** Correlate poorly with whether a legal answer is correct.
+- **Human-only grading.** Too slow for 7 conditions × 80 questions. Human scoring is used to check the judge instead.
+- **McNemar / t-tests.** Bootstrap handles our metrics, including ratio metrics, more uniformly.
+
+## 14. Tooling & engineering
+
+**Chosen:**
+- Plain Python with sentence-transformers, transformers, FAISS, bm25s, scikit-learn and PyMuPDF
+- One config file per condition
+- All intermediate results (chunks, retrieval results, generations, judge scores) cached as JSONL
+- Runs on our laptops: `faiss-cpu`, and PyTorch with `device="mps"` on Apple Silicon or the CPU otherwise (see Section 0)
+- Git repository for code and the question set
+
+**Considered, not used:**
+- **LangChain / LlamaIndex / Haystack.** Faster to prototype, but they hide defaults like chunking, prompts and retries. That makes the step-by-step comparison less controlled and harder to describe in the report.
+- **Hosted experiment trackers (W&B, MLflow).** Nice to have, but JSONL files plus a results table are enough here.
+
+---
+
+## Changelog
+- 2026-11-29: Created the log. Added parent-section expansion (C4) beyond the original P.3 proposal. Added a 50-token overlap to the baseline. Added a dev-only extra question set for the decline classifier. Chose the reranker and NLI models.
+- 2026-11-29: Laptop-only compute constraint added (Section 0). Reranker changed from bge-reranker-v2-m3 to bge-reranker-base, and NLI from DeBERTa-v3-large to DeBERTa-v3-base. C5/C6 now reuse C4's answers (no new generation). Colab is now a backup only.
+- 2026-11-29: Added Section 0b, which separates methods dropped only because of compute or cost from those dropped for other reasons, with a draft summary for the professor.
