@@ -1,0 +1,184 @@
+{
+  "statute": {
+    "missing_sections": [],
+    "rejected_markers": [
+      {
+        "section": "1798.121",
+        "page": 9,
+        "line": "(e) of Section 1798.140, and as authorized by regulations adopted pursuant to",
+        "why": "cross-reference"
+      },
+      {
+        "section": "1798.130",
+        "page": 13,
+        "line": "(c) that most closely describes the personal information, and provide the",
+        "why": "cross-reference"
+      },
+      {
+        "section": "1798.140",
+        "page": 32,
+        "line": "(a) of Section 1798.185, that the consumer making the request is the consumer ab",
+        "why": "cross-reference"
+      },
+      {
+        "section": "1798.160",
+        "page": 49,
+        "line": "(d) of Section 1798.160.",
+        "why": "cross-reference"
+      },
+      {
+        "section": "1798.199.40",
+        "page": 60,
+        "line": "(a) of Section 1798.185.",
+        "why": "cross-reference"
+      },
+      {
+        "section": "1798.199.95",
+        "page": 66,
+        "line": "(a) of Section 1798.155, Section 1798.199.25, and subdivision (a) of Section",
+        "why": "cross-reference"
+      }
+    ],
+    "ambiguous_resolved": [
+      {
+        "section": "1798.140",
+        "marker": "(i)",
+        "chosen": "lower",
+        "page": 22
+      },
+      {
+        "section": "1798.140",
+        "marker": "(I)",
+        "chosen": "upper",
+        "page": 25
+      },
+      {
+        "section": "1798.145",
+        "marker": "(i)",
+        "chosen": "lower",
+        "page": 37
+      },
+      {
+        "section": "1798.199.40",
+        "marker": "(i)",
+        "chosen": "lower",
+        "page": 60
+      }
+    ],
+    "duplicate_ids": [],
+    "empty_sections": [],
+    "toc_sections": 46,
+    "toc_articles": 0,
+    "sections_parsed": 46,
+    "provisions_parsed": 595
+  },
+  "regulations": {
+    "missing_sections": [],
+    "rejected_markers": [
+      {
+        "section": "7001",
+        "page": 7,
+        "line": "(2) possession factors, such as a token; or (3) inherence factors, such as a bio",
+        "why": "out of sequence after (u)"
+      },
+      {
+        "section": "7013",
+        "page": 28,
+        "line": "(a) and (b).",
+        "why": "cross-reference"
+      },
+      {
+        "section": "7013",
+        "page": 28,
+        "line": "(f) and (g). The business must still post a Notice of Right to Opt-out of Sale/S",
+        "why": "cross-reference"
+      },
+      {
+        "section": "7025",
+        "page": 49,
+        "line": "(f)(1) – (3).",
+        "why": "cross-reference"
+      },
+      {
+        "section": "7102",
+        "page": 74,
+        "line": "(a)(1) within their privacy policy or posted on their website and accessible fro",
+        "why": "cross-reference"
+      },
+      {
+        "section": "7102",
+        "page": 74,
+        "line": "(a)(1) for requests received from all individuals, rather than requests received",
+        "why": "cross-reference"
+      }
+    ],
+    "ambiguous_resolved": [
+      {
+        "section": "7001",
+        "marker": "(i)",
+        "chosen": "lower",
+        "page": 5
+      },
+      {
+        "section": "7011",
+        "marker": "(I)",
+        "chosen": "upper",
+        "page": 22
+      },
+      {
+        "section": "7011",
+        "marker": "(I)",
+        "chosen": "upper",
+        "page": 24
+      },
+      {
+        "section": "7012",
+        "marker": "(i)",
+        "chosen": "lower",
+        "page": 27
+      },
+      {
+        "section": "7023",
+        "marker": "(i)",
+        "chosen": "lower",
+        "page": 41
+      },
+      {
+        "section": "7024",
+        "marker": "(i)",
+        "chosen": "lower",
+        "page": 43
+      },
+      {
+        "section": "7026",
+        "marker": "(i)",
+        "chosen": "lower",
+        "page": 52
+      },
+      {
+        "section": "7027",
+        "marker": "(i)",
+        "chosen": "lower",
+        "page": 55
+      },
+      {
+        "section": "7221",
+        "marker": "(i)",
+        "chosen": "lower",
+        "page": 96
+      },
+      {
+        "section": "7222",
+        "marker": "(i)",
+        "chosen": "lower",
+        "page": 99
+      }
+    ],
+    "duplicate_ids": [],
+    "empty_sections": [],
+    "toc_sections": 61,
+    "toc_articles": 13,
+    "sections_parsed": 61,
+    "provisions_parsed": 863
+  }
+}

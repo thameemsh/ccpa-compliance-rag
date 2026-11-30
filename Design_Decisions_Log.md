@@ -107,6 +107,15 @@ Mention these honestly as *mixed* reasons, not as compute-only.
 - **pdfplumber / unstructured.io / Docling.** All workable. PyMuPDF is fast and good enough for text-only PDFs. If PyMuPDF garbles the layout, we'll try Docling.
 - **LlamaParse or other LLM/cloud parsers.** They cost money and are a black box. The documents are plain text, so we don't need them.
 - **OCR (Tesseract).** Not needed. The PDFs have a real text layer.
+
+**Implemented (2026-11-30):** `src/parse_corpus.py` produces `data/processed/sections.jsonl` (107 sections) and `provisions.jsonl` (1,458 provisions at every depth), plus `parse_report.json`.
+- It uses each PDF's table of contents as the checklist of sections to find, and finds headings in order.
+- It works out subsection nesting with a stack, and decides whether an ambiguous `(i)`/`(I)` is a letter or a Roman numeral by looking at the next marker.
+- An independent agent rebuilt the structure from the PDFs' fonts and indentation and checked our output against it: no lost or extra words in any section, 1,450 of 1,458 provisions matched exactly, and the remaining 8 were checked by eye.
+- **The statute's footnote is handled separately.** It says the dollar amounts marked `*` (e.g. "$750)*") were later updated under §1798.199.95(d). It's removed from the text and stored in the `footnote` field of §1798.140, §1798.150, §1798.155 and §1798.199.25. **Follow-up:** the answering prompt must not present `*` amounts as current, and test questions should avoid asking for exact `*` amounts, or treat them as "updated, amount not in corpus".
+
+**Considered, not used (parsing method):**
+- **Parsing by font and indentation** (bold headings; marker x-position of 72/99/126/153/180 pt). Our checker used this as an independent check. We didn't use it as the main method because the PDF's indentation is irregular in a few places (e.g. 1798.140(v)(2)(B)). Sequence rules worked out the nesting more reliably.
 - **Stop-word removal, lowercasing everything, stemming for the generator's input.** These would remove "not", "except", "unless" and similar words that carry legal meaning. Light normalization happens only inside the BM25 tokenizer.
 
 ## 3. Chunking
@@ -281,3 +290,4 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 - 2026-11-29: Created the log. Added parent-section expansion (C4) beyond the original P.3 proposal. Added a 50-token overlap to the baseline. Added a dev-only extra question set for the decline classifier. Chose the reranker and NLI models.
 - 2026-11-29: Laptop-only compute constraint added (Section 0). Reranker changed from bge-reranker-v2-m3 to bge-reranker-base, and NLI from DeBERTa-v3-large to DeBERTa-v3-base. C5/C6 now reuse C4's answers (no new generation). Colab is now a backup only.
 - 2026-11-29: Added Section 0b, which separates methods dropped only because of compute or cost from those dropped for other reasons, with a draft summary for the professor.
+- 2026-11-30: Parser implemented and independently checked (Section 2). The statute footnote is now stored as a separate field, with a follow-up for the answering prompt and the question set.
