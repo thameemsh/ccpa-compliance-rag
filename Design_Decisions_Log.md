@@ -128,6 +128,24 @@ Mention these honestly as *mixed* reasons, not as compute-only.
 
 **Baseline chunking (C0):** fixed 400 tokens with a 50-token overlap (a sliding window).
 
+**Implemented (2026-11-30): `src/chunk_corpus.py`**
+- **Token counts use the embedding model's own tokenizer** (bge-base-en-v1.5, 512 max), so no chunk is ever silently cut off by the model.
+- **C0:** 238 chunks of 400 tokens with 50 overlap, cut blindly over each document. Windows never cut inside a word. 88 of them span two or more sections; for scoring, a C0 chunk counts as a hit for every section it touches, which is generous to the baseline.
+- **C1:** 883 chunks, median 122 tokens, max 349.
+  - **Starting unit:** a top-level subsection plus everything nested under it, if it fits in 350 tokens.
+  - **Too big:** split into its sub-items. Each child chunk carries its ancestors' lead-in sentence, cut to 60 tokens. 402 chunks carry one.
+  - **Long lead-ins:** when a lead-in had to be shortened, the parent's full sentence is also indexed on its own.
+  - **Tiny pieces** (under 40 tokens) under the same parent are merged; this happened 11 times.
+  - **Still too long:** split at sentence boundaries, with one sentence repeated across the cut.
+  - **Breadcrumb header on every chunk:** e.g. `CCPA Statute § 1798.105 — Consumers' Right to Delete…` then `[§ 1798.105(d)(1)]`.
+- **Checks** (in `chunk_stats.json`): every sentence of every provision appears in some C1 chunk, every section has chunks in both C0 and C1, and no chunk is over the limit.
+- **Corpus sizes that matter for C4:** 16 sections are over 1,500 tokens (largest: §1798.140 at 6,231 and §1798.145 at 5,354). Parent expansion must therefore use the cap and neighbouring-subsections fallback.
+
+**Considered, not used (chunk mechanics):**
+- **Cutting over-long pieces into fixed token windows.** Our first version did this and cut mid-word ("and/or b"). Splitting at sentence boundaries keeps every piece readable.
+- **Lead-ins kept in full (no 60-token cap).** Some lead-ins are long enough to crowd the child's own text out of a 350-token chunk. Capping them, and indexing the full parent sentence separately, keeps the context without losing text.
+- **More aggressive merging** (packing siblings up to 350 tokens). It means fewer chunks, but mixes topics (e.g. several unrelated definitions in one chunk), which hurts precision and citation accuracy. We merge only tiny pieces.
+
 **Considered, not used:**
 - **Semantic chunking** (split where similarity between neighbouring sentences drops). Neighbouring statute subsections all sound alike, so the split points come out arbitrary, and the section structure already marks topic changes. Published comparisons (e.g. Qu et al. 2024, "Is Semantic Chunking Worth the Computational Cost?") show little or no gain over fixed-size chunks.
 - **Proposition chunking** (Dense X Retrieval, Chen et al. 2023), where an LLM rewrites the text into short standalone facts. The paraphrasing can lose exceptions and negations and break cross-references. It also means retrieving LLM-written text instead of the statute, makes citations harder to trace, and adds cost. Listed as future work.

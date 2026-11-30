@@ -1,0 +1,33 @@
+{
+  "tokenizer": "BAAI/bge-base-en-v1.5",
+  "settings": {
+    "C0_WINDOW": 400,
+    "C0_OVERLAP": 50,
+    "MAX_TOKENS": 350,
+    "MIN_TOKENS": 40,
+    "LEAD_MAX": 60
+  },
+  "C0_fixed": {
+    "chunks": 238,
+    "tokens_min": 205,
+    "tokens_median": 400.0,
+    "tokens_max": 400,
+    "tokens_total": 94810
+  },
+  "C1_section": {
+    "chunks": 883,
+    "tokens_min": 28,
+    "tokens_median": 122,
+    "tokens_max": 349,
+    "tokens_total": 119860
+  },
+  "checks": {
+    "c1_provision_text_missing": [],
+    "c1_sections_without_chunk": [],
+    "c1_over_max_tokens": [],
+    "c0_sections_without_chunk": [],
+    "c0_chunks_spanning_2plus_sections": 88,
+    "c1_chunks_with_lead_in": 402,
+    "c1_merged_chunks": 11
+  }
+}
