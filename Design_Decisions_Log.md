@@ -164,7 +164,35 @@ Mention these honestly as *mixed* reasons, not as compute-only.
 - **Fine-tuning the embedder.** Not enough labelled data (40–60 dev questions), and it would leak the eval design into the model.
 - **Vector databases (Pinecone, Chroma, Weaviate, Qdrant).** Overkill at this scale. A flat FAISS index is exact and simpler.
 
+**Implemented (2026-11-30): `src/indexing.py`**
+- Builds one FAISS `IndexFlatIP` per chunk set: C0 has 238 vectors and C1 has 883, each 768-dimensional and normalised.
+- Embedding took about 3 seconds per set on Apple MPS.
+- The bge query instruction prefix is added to queries only.
+- Indexes are saved under `data/index/`, which is git-ignored and rebuilt with the script.
+- Each index stores a hash of its chunk file and refuses to load if the chunks have changed since it was built.
+- **No vector database.** About 1,100 vectors (~3.5 MB) fit in memory, and exact search is instant, so a database would add a server, settings and approximate-search noise for no benefit.
+
 ## 5. Sparse retrieval & fusion
+
+**Implemented (2026-11-30):** `bm25s` with default k1 = 1.5 and b = 0.75, left untuned to avoid overfitting the 40 dev questions. It's built in the same script, and the index is also saved under `data/index/`.
+
+The tokenizer:
+- lowercases text
+- keeps section numbers whole (`1798.199.100` stays one token)
+- drops common function words but **keeps negation/exception words** (not, no, except, unless, without, only)
+- applies Snowball stemming, so "deletion", "delete" and "deleting" all become `delet`
+
+Search code must call the same `bm25_tokenize()` on queries.
+
+**Smoke test (5 hand-picked questions; a sanity check, not an evaluation):**
+- **Dense search misses exact section numbers.** For "What does section 1798.120 say?", C1 dense search missed §1798.120 while BM25 ranked it first. This supports the hybrid design (C2).
+- **One question can have several correct sections.** For "Can a business refuse my request to delete my data?", both searches ranked **§7022 Requests to Delete** (regulations) first and **§1798.105** (statute) around rank 12–15. §7022 is a correct answer too. **Implication for the question set:** gold labels must list *every* section that answers the question (statute and regulations), not just one.
+- §1798.105 lands inside the top 30, so the reranker (C3) gets a chance to promote it.
+
+**Considered, not used (sparse):**
+- **bm25s's built-in tokenizer and English stopword list.** It drops "not" and splits "1798.105" into pieces.
+- **Rank-BM25 (`rank_bm25`).** Pure Python and slower, with no saving to disk. bm25s gives the same scores and can save the index.
+- **Tuning k1/b on dev.** Too few dev questions to tune reliably.
 
 **Chosen (C2):** BM25 (`bm25s` or `rank_bm25`) with a custom tokenizer that keeps section numbers like `1798.100` and `7001` as single tokens. Fusion: Reciprocal Rank Fusion with k = 60 over the top-50 from each retriever.
 
