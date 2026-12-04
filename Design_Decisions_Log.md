@@ -42,7 +42,7 @@ Each condition adds exactly one component on top of the previous one. All condit
 - Embedding a few thousand chunks with bge-base takes a few minutes.
 - Reranking 120 questions × 30 candidates takes about 5–15 minutes on CPU.
 - NLI on ~600–1,000 sentence–premise pairs takes about 5–10 minutes.
-- About 600 generator calls (5 conditions × 120 questions) and about 840 judge calls. With a small API model, cost should stay low; check current pricing before the runs.
+- About 600 generator calls per full run (5 conditions × 120 questions), roughly 1,500 including dev re-runs, and about 840 judge calls. Estimated at 2026-12-02 prices: **~$1 for all generation** (Claude Haiku 5.5) and **~$10–20 for judging** (GPT-6.2 Sol). See Sections 9 and 13.
 
 **Considered, not used:**
 - **Running a local 7–8B LLM (Ollama / llama.cpp) as the generator or judge.** It's free per call, but on a laptop it takes several seconds or more per answer, uses most of the RAM, and follows citation instructions less reliably. We keep it only as an emergency fallback.
@@ -232,19 +232,28 @@ Search code must call the same `bm25_tokenize()` on queries.
 
 ## 9. Generation
 
-**Chosen:** One generator LLM, pinned to an exact model version, temperature 0, with the same prompt in every condition. The prompt says to:
+**Chosen generator (2026-12-02): Claude Haiku 5.5** (`claude-haiku-5-5`, Anthropic API), effort `low`, adaptive thinking left on (the model's recommended setting), with the same prompt in every condition.
+- **Why Haiku 5.5:** about $0.10 / $0.50 per million input/output tokens, so a full pass over all questions costs about $1 and we can re-run freely. A small model also makes enough mistakes for the later components (reranking, NLI check, decline classifier) to show measurable gains; a flagship model would hide them.
+- **Pilot first:** 10 dev questions on C0. If Haiku doesn't follow the citation format reliably, move up to Claude Sonnet 5.5 (~$17 for everything) and record it here.
+- **Reproducibility:** the current API no longer accepts `temperature` (it returns an error), so answers can vary slightly between calls. We save every answer with its model ID, API version and timestamp; all scoring reads the saved files, never fresh calls. We run C0 twice on dev and report run-to-run variation as the noise floor.
+
+The prompt says to:
 - answer only from the provided context
 - cite every sentence in the form `[§ 1798.105(d)]`
 - say "The provided CCPA text does not address this" when the context doesn't contain the answer
-- include the "not legal advice" disclaimer
+- caveat inflation-adjusted amounts marked `*`
+- **not** write the "not legal advice" disclaimer: the application shows it instead. A disclaimer sentence has no supporting passage, so the NLI check (C5) and citation metrics would wrongly count it as unsupported.
 
-All outputs are cached to JSONL so reruns cost nothing.
+All outputs are cached to JSONL so reruns cost nothing. **Implemented (2026-12-02):** `src/generate.py` (prompt `v1`, C0 retrieval). Output: `results/<condition>/<split>_run<N>.jsonl`, one record per question with the retrieved chunk ids, model id, token usage and timestamp.
 
 **Considered, not used:**
 - **Different prompts per condition.** Would confuse the effect of the prompt with the effect of each component.
 - **Fine-tuning the generator / Self-RAG reflection tokens.** Needs training data and compute we don't have. We cite Self-RAG as related work.
 - **Local open-weight generator (Llama/Qwen 7–8B).** Fully reproducible and free, but slow on a laptop (600 answers plus re-runs) and weaker at following citation instructions. Fallback only if the API budget becomes a problem.
-- **A large frontier model as the generator.** Better answers but higher cost per call. A small/mid-tier model keeps cost low and leaves more room for the retrieval components to show their effect.
+- **A large frontier model as the generator** (Claude Opus 5.5 ~$34, GPT-6.2 Astra ~$68 for all generation). Better answers, but higher cost, and it already declines well and rarely invents facts, which leaves little room to show what C5/C6 add.
+- **Mid-tier models (Claude Sonnet 5.5, GPT-6.2 Sol, ~$17).** Kept as the fallback if Haiku fails the pilot.
+- **GPT-6 Luna / Gemini Flash.** Similar price and size to Haiku. Not chosen because the judge must come from a different family, and pairing an Anthropic generator with an OpenAI judge keeps us on two well-documented APIs.
+- **Setting `thinking` to disabled.** Allowed on Haiku 5.5 at low effort, but the model's guidance is to use `effort` as the lever instead; low effort already keeps thinking (and cost) small.
 
 ## 10. Answer verification (NLI)
 
@@ -315,6 +324,8 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 **Chosen:**
 - **Retrieval:** Recall@5 and MRR, at the section level.
 - **Correctness:** an LLM judge from a **different model family than the generator** scores each answer correct, partial or incorrect against the reference. We both hand-score ~30 answers, and report the judge's agreement with us (Cohen's κ).
+  - **Judge chosen (2026-12-02): OpenAI GPT-6.2 Sol** (~$2 / $10 per million tokens, ~$10–20 for all judging). It is stronger than the generator (a judge weaker than the model it grades isn't credible) and from a different family, which avoids a model favouring its own family's answers. Prices came from third-party listings; confirm on OpenAI's pricing page before the full runs.
+  - Considered, not used: **GPT-6.2 Astra** (~4× the cost, not needed for a reference-based judgment), **a Gemini Pro model** (equally valid; we chose one provider to keep setup simple), **a Claude model as judge** (same family as the generator).
 - **Unsupported claims:** counted per answer using the RAGTruth categories.
 - **Citations:** precision (primary) and recall (secondary).
 - **Declining:** precision, recall and F1 on unanswerable questions, plus the rate of wrongly declining answerable ones.
@@ -355,6 +366,8 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 
 **Out of scope:** logins, a database, chat history, saving user questions, and production hardening.
 
+**Budget rule (2026-12-05):** no API credit is spent on the demo until the evaluation is finished and Thameem confirms. Evaluation runs get the budget first. If credit runs low, the demo switches to **replay mode**: it shows the saved answers from `results/` for the dev/test questions (C0 vs C6 side by side) and makes no live LLM calls. Retrieval, reranking and NLI are local models, so they can still run live for free. Replay mode works the same in Streamlit or Gradio; the framework choice doesn't change token cost.
+
 **Considered, not used:**
 - **Gradio.** Equally simple, but Streamlit is easier to lay out with evidence panels and a condition selector beside the answer.
 - **Custom web app (React/Next.js + FastAPI).** Weeks of extra work for no research value.
@@ -368,3 +381,4 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 - 2026-11-29: Laptop-only compute constraint added (Section 0). Reranker changed from bge-reranker-v2-m3 to bge-reranker-base, and NLI from DeBERTa-v3-large to DeBERTa-v3-base. C5/C6 now reuse C4's answers (no new generation). Colab is now a backup only.
 - 2026-11-29: Added Section 0b, which separates methods dropped only because of compute or cost from those dropped for other reasons, with a draft summary for the professor.
 - 2026-11-30: Parser implemented and independently checked (Section 2). The statute footnote is now stored as a separate field, with a follow-up for the answering prompt and the question set.
+- 2026-12-02: Generator chosen: Claude Haiku 5.5 at low effort (Section 9). Judge chosen: GPT-6.2 Sol (Section 13). "Temperature 0" dropped because the current API no longer accepts it; replaced by saving all outputs and measuring run-to-run variation.

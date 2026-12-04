@@ -21,6 +21,6 @@ This is a retrieval-augmented generation (RAG) assistant that answers questions 
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install pymupdf sentence-transformers faiss-cpu bm25s scikit-learn
+pip install -r requirements.txt
 cp .env.example .env   # then add your API keys to .env (never commit it)
 ```
