@@ -6,7 +6,7 @@ How we write, label and review the questions in `eval/`. The questions are the g
 
 | File | Purpose |
 |---|---|
-| `dev_questions.csv` | 40 **dev** questions: drafted by Claude, reviewed by Thameem, re-checked by an independent Claude agent (2026-12-06). Rows marked `[Claude 2026-12-06 …]` in `reviewer_note` still need human confirmation. Used to develop and tune the pipeline (thresholds, decline classifier). |
+| `dev_questions.csv` | 41 **dev** questions: drafted by Claude, reviewed by Thameem and Vishal (split; see `reviewed_by`), cross-checked by ChatGPT and two independent Claude agents (2026-12-06). All rows are `reviewed`; the `[Claude …]` / `[Round …]` tags in `reviewer_note` are kept as history of what changed. Used to develop and tune the pipeline (thresholds, decline classifier). |
 | `test_questions.csv` *(to do)* | ~80 **test** questions written **by us**, not drafted by an LLM. Run once at the end. Nobody tunes anything on them. |
 
 ## Columns
@@ -26,6 +26,8 @@ How we write, label and review the questions in `eval/`. The questions are the g
 | `status` | `draft` → `reviewed` → `final` |
 | `reviewed_by` | Initials of everyone who checked the row. |
 
+> **Editing the CSV:** Excel and Numbers turn section ids into numbers and drop trailing zeros (`1798.140` → `1798.14`), and saving an old open copy overwrites newer changes. Edit in a text editor or VS Code, or in Google Sheets with every column set to plain text, and re-open the file from disk before editing.
+
 ## How to review a row (about 3 minutes each)
 
 1. **Read the question.** Would a real person ask it this way? Reword it if it sounds like the statute.
@@ -34,7 +36,7 @@ How we write, label and review the questions in `eval/`. The questions are the g
 4. **For unanswerable questions:** make sure the corpus really doesn't answer it. If it partly does, change the row to answerable or reword the question.
 5. Resolve `reviewer_note`, then set `status` = `reviewed` and add your initials.
 
-**Double-labelling: skipped (2026-12-06).** The plan was for both of us to label the same 20 rows independently and report agreement. Instead, labels were reviewed by one person (Thameem) with AI cross-checks (ChatGPT and two independent Claude agents; see `dev_review_log.csv`). The report lists this as a limitation.
+**Double-labelling: skipped (2026-12-06).** The plan was for both of us to label the same 20 rows independently and report agreement. Instead, the rows were split between us (Thameem: 23 rows, Vishal: 18 rows; see `reviewed_by`), with AI cross-checks (ChatGPT and two independent Claude agents; see `dev_review_log.csv`). The report lists this as a limitation.
 
 ## Rules
 - **Never edit test questions after seeing system outputs on them.**

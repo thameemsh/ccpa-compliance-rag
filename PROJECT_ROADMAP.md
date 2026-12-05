@@ -33,10 +33,10 @@ Final Project/
 │   ├── indexing.py               ← Steps 2.1–2.2
 │   └── generate.py               ← Steps 4.1–4.5 (retrieval + prompt + LLM call)
 ├── eval/                         ← Phase 3 and scoring scripts
-│   ├── dev_questions.csv         ← Step 3.1 (the 40 dev questions)
+│   ├── dev_questions.csv         ← Step 3.1 (the 41 dev questions)
 │   └── QUESTION_GUIDE.md         ← how to review/write questions
 └── results/                      ← saved outputs of every run
-    └── c0/dev_run1.jsonl         ← Step 4.3: the pilot answers
+    └── c0/dev_v1_run1.jsonl …    ← Steps 4.3–4.4: pilot answers for prompts v1, v2, v3
 ```
 
 ---
@@ -157,11 +157,12 @@ C0 ──+ section chunks──▶ C1 ──+ BM25 + RRF──▶ C2 ──+ rer
 
 ## Phase 3 — Evaluation questions (👤 mostly human work)
 
-### 🔶 Step 3.1 — Dev questions (40)
+### ✅ Step 3.1 — Dev questions (41)
 - **Concept:** you can't improve what you don't measure. A question set with **gold labels** (which sections contain the answer, plus a reference answer) is the ground truth for every metric. "Dev" questions are the ones we're allowed to look at while tuning.
-- **Our version:** `eval/dev_questions.csv`: 41 questions (29 answerable, 12 unanswerable), drafted by Claude, reviewed by Thameem, and cross-checked by ChatGPT and two independent Claude agents (2026-12-06). Every change is recorded in `eval/dev_review_log.csv`.
-- **👤 To do:** Thameem confirms the flagged changes, then sets `status = reviewed` with initials.
-- **Skipped:** independent double-labelling of 20 rows. Labels have one human reviewer plus AI cross-checks; reported as a limitation.
+- **Our version:** `eval/dev_questions.csv`: 41 questions (29 answerable, 12 unanswerable), drafted by Claude, reviewed by Thameem and Vishal (split; see `reviewed_by`), and cross-checked by ChatGPT and two independent Claude agents (2026-12-06). Every change is recorded in `eval/dev_review_log.csv`.
+- **Status:** all 41 rows `reviewed` (2026-12-06); the AI-suggested changes were accepted together.
+- **Human review:** Thameem reviewed dev-001–014, 027–034 and 041; Vishal reviewed dev-015–026 and 035–040 (recorded in `reviewed_by`).
+- **Skipped:** independent double-labelling (both people labelling the same rows). Each row has one human reviewer plus AI cross-checks; reported as a limitation.
 - **Files:** `eval/dev_questions.csv` (open in Excel or Google Sheets), `eval/QUESTION_GUIDE.md`. To check a gold label, look the id up in `data/processed/provisions.jsonl` or in the PDFs in `data/raw/`.
 
 ### ⬜ Step 3.2 — Test questions (~80)
@@ -187,18 +188,37 @@ C0 ──+ section chunks──▶ C1 ──+ BM25 + RRF──▶ C2 ──+ rer
 ### ✅ Step 4.3 — Pilot (10 questions)
 - **Concept:** a pilot is a small, cheap run that checks the model follows the instructions before you spend money on full runs.
 - **Result:** the citation format was correct, nothing was invented, and the exact decline sentence was used. Retrieval found a gold section for only 4 of 10 questions, which is the baseline weakness C1–C3 should fix. Cost: $0.007.
-- **Files:** `results/c0/dev_run1.jsonl` (one line per question: question, retrieved chunks, answer, model, tokens, time).
-- **Try it:** open `results/c0/dev_run1.jsonl` and read a record.
+- **Files:** `results/c0/dev_v1_run1.jsonl` (one line per question: question, retrieved chunks, answer, model, tokens, time). File names include the prompt version so answers from different prompts never mix.
+- **Try it:** open `results/c0/dev_v1_run1.jsonl` and read a record.
 
-### 🔶 Step 4.4 — Fix and freeze the prompt
+### ✅ Step 4.4 — Fix and freeze the prompt
 - **Concept:** prompt tuning is allowed on dev data only. Once full runs start, the prompt is frozen, or results across conditions can't be compared.
-- **To do:** prompt `v2` makes every factual sentence carry its own citation (C5 needs this). Re-run the pilot, then freeze.
-- **Files:** `SYSTEM_PROMPT` and `PROMPT_VERSION` in `src/generate.py`; re-run output in `results/c0/` *(planned)*.
+- **What we did (2026-12-06):** C5 checks each sentence against the passage it cites, so every factual sentence needs its own citation. v1 sometimes put one citation at the end of a paragraph.
+  - `v2`: rule 2 now requires a citation on every factual sentence or list item.
+  - `v3`: adds a short wrong/right example to rule 2.
+  - Factual sentences without a citation on the 10-question pilot: about 4 (v1) → 3 (v2) → 2 (v3). With 10 questions these differences are within noise, so we stopped tuning rather than fit the prompt to the pilot.
+- **Frozen: prompt `v3`.** It's used for every condition from now on. The few remaining uncited sentences are handled in C5 (Step 6.5).
+- **Lesson:** stop prompt tuning when gains are within noise; more tuning on a small pilot is overfitting.
+- **Files:** `SYSTEM_PROMPT` and `PROMPT_VERSION` in `src/generate.py`; pilot outputs `results/c0/dev_v1_run1.jsonl`, `dev_v2_run1.jsonl`, `dev_v3_run1.jsonl`.
 
-### ⬜ Step 4.5 — Full C0 dev runs (×2)
+### ✅ Step 4.5 — Full C0 dev runs (×2)
 - **Concept:** LLM output varies between calls. Running twice shows how big that noise is, so we don't mistake noise for an improvement.
 - **To do:** `python src/generate.py` and `python src/generate.py --run 2`.
-- **Files:** `results/c0/dev_run1.jsonl` and `results/c0/dev_run2.jsonl`.
+- **Files:** `results/c0/dev_v3_run1.jsonl` and `results/c0/dev_v3_run2.jsonl` (41 questions each).
+- **C0 baseline on dev (2026-12-06):**
+
+  | Metric | Run 1 | Run 2 |
+  |---|---|---|
+  | Recall@5 (29 answerable) | 0.53 | 0.53 |
+  | Hit Rate@5 | 0.72 | 0.72 |
+  | MRR | 0.53 | 0.53 |
+  | Unanswerable correctly declined | 10/12 | 12/12 |
+  | Answerable wrongly declined | 3/29 | 4/29 |
+  | Decline F1 | 0.80 | 0.86 |
+
+  - Retrieval is identical across runs (no LLM involved). The LLM's decline decision flipped on 3 of 41 questions (dev-014, dev-035, dev-040), and answer wording differs a lot between runs (median similarity 0.36). **So differences of a few questions between conditions can be noise**, which is why we use paired bootstrap confidence intervals (Step 7.4).
+  - Wrong declines (dev-009, dev-011, dev-017) happen when C0 retrieval misses the gold section; the model then honestly says the text doesn't cover it.
+  - Cost of both full runs: about $0.05.
 
 ---
 
@@ -211,7 +231,7 @@ C0 ──+ section chunks──▶ C1 ──+ BM25 + RRF──▶ C2 ──+ rer
   - **MRR (mean reciprocal rank):** how high was the first gold section? Rank 1 → 1.0, rank 2 → 0.5, …
   - Recall and Hit Rate are the same when a question has only one gold section. They only work as intended if gold sections are **complementary** (each adds something unique), which is our labelling rule in `eval/QUESTION_GUIDE.md`.
 - **Example:** on the 10-question C0 pilot (scored against the reviewed gold labels), Hit Rate@5 = 0.60 but Recall@5 = 0.32. C0 usually found the regulation but missed the matching statute section.
-- **Try it:** `python eval/score_retrieval.py results/c0/dev_run1.jsonl`.
+- **Try it:** `python eval/score_retrieval.py results/c0/dev_v3_run1.jsonl`.
 - **Files:** code `eval/score_retrieval.py`; reads `results/<condition>/*.jsonl` and `eval/dev_questions.csv`; prints per-question and average scores (saving to `results/metrics/` is *planned*).
 
 ---
@@ -220,7 +240,7 @@ C0 ──+ section chunks──▶ C1 ──+ BM25 + RRF──▶ C2 ──+ rer
 
 Each step: build the component → run dev → score → compare with the previous condition → write it up in the design log.
 
-**Files for every condition:** the retrieval function goes in `src/generate.py` (or `src/retrieval.py` *(planned)* once it grows); answers go to `results/<c1…c4>/dev_run1.jsonl` *(planned)*. C5 and C6 write to `results/c5/` and `results/c6/` *(planned)* without new LLM calls.
+**Files for every condition:** the retrieval function goes in `src/generate.py` (or `src/retrieval.py` *(planned)* once it grows); answers go to `results/<c1…c4>/dev_v3_run1.jsonl` *(planned)*. C5 and C6 write to `results/c5/` and `results/c6/` *(planned)* without new LLM calls.
 
 ### ⬜ Step 6.1 — C1: section-aware chunks
 - **Concept:** chunks that follow the document's structure keep a rule and its exceptions together and make citations exact.

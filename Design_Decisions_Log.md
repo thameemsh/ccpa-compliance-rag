@@ -244,7 +244,10 @@ The prompt says to:
 - caveat inflation-adjusted amounts marked `*`
 - **not** write the "not legal advice" disclaimer: the application shows it instead. A disclaimer sentence has no supporting passage, so the NLI check (C5) and citation metrics would wrongly count it as unsupported.
 
-All outputs are cached to JSONL so reruns cost nothing. **Implemented (2026-12-02):** `src/generate.py` (prompt `v1`, C0 retrieval). Output: `results/<condition>/<split>_run<N>.jsonl`, one record per question with the retrieved chunk ids, model id, token usage and timestamp.
+All outputs are cached to JSONL so reruns cost nothing. **Implemented (2026-12-02):** `src/generate.py` (C0 retrieval). Output: `results/<condition>/<split>_<prompt version>_run<N>.jsonl`, one record per question with the retrieved chunk ids, model id, token usage and timestamp.
+
+**Prompt frozen at `v3` (2026-12-06).** The pilot showed v1 sometimes put one citation at the end of a paragraph, which C5's sentence-level check can't use. v2 required a citation on every factual sentence or list item; v3 added a wrong/right example. Uncited factual sentences on the 10-question pilot fell from about 4 to 2; the remaining differences are within noise for 10 questions, so we stopped tuning to avoid fitting the prompt to the pilot. v3 is used unchanged for every condition.
+- Considered, not used: **more prompt iterations** (gains within noise; overfits the pilot); **post-processing citations into the answer** (would change the model's output, which the generation metrics should reflect as-is).
 
 **Considered, not used:**
 - **Different prompts per condition.** Would confuse the effect of the prompt with the effect of each component.
@@ -257,7 +260,7 @@ All outputs are cached to JSONL so reruns cost nothing. **Implemented (2026-12-0
 
 ## 10. Answer verification (NLI)
 
-**Chosen (C5):** Split the answer into sentences. For each sentence, the premise is its cited chunk(s), split into windows of 512 tokens or fewer, taking the highest entailment score across windows. NLI model: `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (~184M parameters, fine on a laptop). Remove any sentence whose entailment probability is below a threshold tuned on dev. If every sentence is removed, the system declines. This step runs on C4's cached answers, so it needs no new LLM calls.
+**Chosen (C5):** Split the answer into sentences. For each sentence, the premise is its cited chunk(s) (if a factual sentence has no citation of its own, the next citation in the same paragraph; if there is none, all retrieved passages), split into windows of 512 tokens or fewer, taking the highest entailment score across windows. NLI model: `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (~184M parameters, fine on a laptop). Remove any sentence whose entailment probability is below a threshold tuned on dev. If every sentence is removed, the system declines. This step runs on C4's cached answers, so it needs no new LLM calls.
 
 **Considered, not used:**
 - **`DeBERTa-v3-large-mnli-fever-anli-ling-wanli` (~435M).** More accurate NLI, but about 2–3× slower on a laptop. Try it on dev only if the base model misses obvious unsupported claims.
@@ -303,7 +306,7 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
   - company-specific facts
   - questions that need legal judgment
 - Each question records its gold section(s), subsection(s), a reference answer, its type, and who wrote it.
-- ~~About 20 questions are labelled by both of us to check agreement.~~ **Skipped (2026-12-06).** Instead, one human reviewer (Thameem) plus AI cross-checks (ChatGPT and two independent Claude agents), all logged in `eval/dev_review_log.csv`. Reported as a limitation: no inter-annotator agreement figure for the gold labels.
+- ~~About 20 questions are labelled by both of us to check agreement.~~ **Skipped (2026-12-06).** Instead, the rows were split between two human reviewers (Thameem: 23, Vishal: 18; see `reviewed_by`), plus AI cross-checks (ChatGPT and two independent Claude agents), all logged in `eval/dev_review_log.csv`. Reported as a limitation: each row has one human reviewer, so there is no inter-annotator agreement figure for the gold labels.
 
 **Progress (2026-11-30):** 40 **dev** questions drafted by Claude from the corpus text, and `eval/QUESTION_GUIDE.md` explains how to review them. **2026-12-06:** Thameem reviewed all 40 rows (gold labels and reference answers corrected and extended); Claude proposed plain-language rewrites of six questions and an independent agent re-checked every row. The single current file is `eval/dev_questions.csv`; earlier versions are in git history.
 - **Mix (as first drafted):** 28 answerable and 12 unanswerable. After review: 41 rows, 29 answerable and 12 unanswerable.
@@ -311,7 +314,7 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
   - 7 are exception or negation questions.
   - 3 expect an answer with a caveat because they involve inflation-adjusted `*` amounts.
 - **Checks done:** every gold id exists in the corpus, and every reference answer was written from text read during drafting.
-- **Status: draft.** Every row needs human confirmation before it is marked `reviewed`.
+- **Status: reviewed (2026-12-06).** All 41 rows, including every AI-suggested change, were accepted together by the human reviewers. The dev set becomes `final` when the full pipeline is frozen.
 - **Test set (~80 questions) will be written by us, not drafted by an LLM.** This avoids an LLM-written test set that matches LLM-style wording and makes retrieval look easier.
 - Each unanswerable question was checked for absence by searching the corpus (e.g. "GDPR", "Data Protection Officer" and "chatbot" have 0 hits). Several are deliberately "tempting", with nearby related text (HIPAA exemptions, the "outside of California" exemption, audit requirements), to test the decline step properly.
 
@@ -387,4 +390,5 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 - 2026-11-29: Added Section 0b, which separates methods dropped only because of compute or cost from those dropped for other reasons, with a draft summary for the professor.
 - 2026-11-30: Parser implemented and independently checked (Section 2). The statute footnote is now stored as a separate field, with a follow-up for the answering prompt and the question set.
 - 2026-12-02: Generator chosen: Claude Haiku 5.5 at low effort (Section 9). Judge chosen: GPT-6.2 Sol (Section 13). "Temperature 0" dropped because the current API no longer accepts it; replaced by saving all outputs and measuring run-to-run variation.
-- 2026-12-06: Dev questions reviewed in four rounds (Thameem's review; Claude plain-language rewrites and an independent agent check; ChatGPT's review cross-checked by a second independent agent; Thameem's decisions). Now 41 rows (dev-041 added for the CPI adjustment rule). All changes are in `eval/dev_review_log.csv`; every row stays `draft` until human confirmation. Retrieval metrics now report Recall@5 (primary) and Hit Rate@5 separately, with a "gold = unique content" convention (Section 13).
+- 2026-12-06: Prompt frozen at v3 (one citation per factual sentence, with an example); result files now include the prompt version. C5 premise rule for uncited sentences added (Section 10).
+- 2026-12-06: Dev questions reviewed in four rounds (Thameem's review; Claude plain-language rewrites and an independent agent check; ChatGPT's review cross-checked by a second independent agent; Thameem's decisions). Now 41 rows (dev-041 added for the CPI adjustment rule). All changes are in `eval/dev_review_log.csv`; all rows were then marked `reviewed`, with all logged changes accepted together. Retrieval metrics now report Recall@5 (primary) and Hit Rate@5 separately, with a "gold = unique content" convention (Section 13).

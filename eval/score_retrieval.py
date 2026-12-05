@@ -18,7 +18,7 @@ so Recall@k is the primary metric and Hit Rate@k is reported alongside it. For
 single-gold questions the two are identical.
 
 Usage:
-  python eval/score_retrieval.py results/c0/dev_run1.jsonl [--k 5]
+  python eval/score_retrieval.py results/c0/dev_v3_run1.jsonl [--k 5]
 """
 
 from __future__ import annotations
