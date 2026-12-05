@@ -217,6 +217,8 @@ Search code must call the same `bm25_tokenize()` on queries.
 
 **Chosen (C3):** Cross-encoder `BAAI/bge-reranker-base` (~280M parameters, runs on a laptop CPU or MPS). Rerank the top-30 fused candidates and keep the top-5. Scores are computed once per question and cached.
 
+**Implemented (2026-12-06):** `reranked_candidates()` / `retrieve_c3()` in `src/generate.py` (sentence-transformers `CrossEncoder`, max 512 tokens, sigmoid scores 0–1; ~1 s per question on Apple-silicon GPU). **Dev result:** Recall@5 0.59 (C2) → 0.68, Hit Rate@5 0.72 → 0.79, MRR 0.57 → 0.68; vs C0, Recall@5 +0.15 with a 95% CI of [+0.01, +0.31]. Answerable questions wrongly declined fell to 0–1 of 29. The base reranker was enough, so v2-m3 was not tried.
+
 **Considered, not used:**
 - **`BAAI/bge-reranker-v2-m3` (~570M).** Somewhat stronger, but about twice as slow on a laptop. Swap it in only if reranking turns out to be the main bottleneck on dev.
 - **`cross-encoder/ms-marco-MiniLM-L-6-v2` (~22M).** Very fast but weaker. Fallback if a teammate's laptop struggles.
@@ -393,6 +395,7 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 - 2026-11-29: Added Section 0b, which separates methods dropped only because of compute or cost from those dropped for other reasons, with a draft summary for the professor.
 - 2026-11-30: Parser implemented and independently checked (Section 2). The statute footnote is now stored as a separate field, with a follow-up for the answering prompt and the question set.
 - 2026-12-02: Generator chosen: Claude Haiku 5.5 at low effort (Section 9). Judge chosen: GPT-6.2 Sol (Section 13). "Temperature 0" dropped because the current API no longer accepts it; replaced by saving all outputs and measuring run-to-run variation.
+- 2026-12-06: C3 run on dev: reranking C2's 30 candidates gives Recall@5 0.68 (C0 0.53; first CI excluding 0 vs C0), wrong declines 0–1/29.
 - 2026-12-06: C2 run on dev: top-5 retrieval slightly worse than C1 (MRR 0.69 → 0.57, CI excludes 0) because BM25 is weak on plain-language questions and RRF weights it equally; but the fused top-30 pool contains gold for 28/29 questions vs 24/29 for dense alone, which C3 reranks. RRF weights deliberately not tuned after seeing the result.
 - 2026-12-06: C1 run on dev (Recall@5 0.53 → 0.62, MRR 0.53 → 0.69, 45% fewer input tokens; CIs include 0). Found that exact-sentence decline matching misses "partial declines"; decline scoring to move to the judge (Step 7).
 - 2026-12-06: Prompt frozen at v3 (one citation per factual sentence, with an example); result files now include the prompt version. C5 premise rule for uncited sentences added (Section 10).

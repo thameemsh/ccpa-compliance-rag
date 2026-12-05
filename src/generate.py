@@ -144,7 +144,42 @@ def retrieve_c2(question: str, k: int = TOP_K) -> list[dict]:
     return [{"rank": i + 1, **p} for i, p in enumerate(fused_candidates(question)[:k])]
 
 
-RETRIEVERS = {"c0": retrieve_c0, "c1": retrieve_c1, "c2": retrieve_c2}
+RERANK_MODEL = "BAAI/bge-reranker-base"
+
+
+def _reranker():
+    if "reranker" not in _cache:
+        import torch
+        from sentence_transformers import CrossEncoder
+        device = "mps" if torch.backends.mps.is_available() else (
+            "cuda" if torch.cuda.is_available() else "cpu")
+        _cache["reranker"] = CrossEncoder(RERANK_MODEL, device=device, max_length=512)
+    return _cache["reranker"]
+
+
+def reranked_candidates(question: str) -> list[dict]:
+    """C2's 30 fused candidates re-scored by the cross-encoder (0-1, higher = more relevant), best first.
+
+    Cached per question in memory, because C4-C6 reuse C3's ranking.
+    """
+    key = ("rerank", question)
+    if key not in _cache:
+        cands = fused_candidates(question)
+        scores = _reranker().predict([(question, c["text"]) for c in cands], batch_size=16)
+        for c, s in zip(cands, scores):
+            c["rrf_score"] = c.pop("score")
+            c["rerank_score"] = round(float(s), 5)
+        _cache[key] = sorted(cands, key=lambda c: -c["rerank_score"])
+    return _cache[key]
+
+
+def retrieve_c3(question: str, k: int = TOP_K) -> list[dict]:
+    """C3: rerank C2's 30 fused candidates with a cross-encoder, keep the top k."""
+    return [{"rank": i + 1, "score": p["rerank_score"], **p}
+            for i, p in enumerate(reranked_candidates(question)[:k])]
+
+
+RETRIEVERS = {"c0": retrieve_c0, "c1": retrieve_c1, "c2": retrieve_c2, "c3": retrieve_c3}
 
 
 # --------------------------------------------------------------------------

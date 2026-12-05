@@ -329,9 +329,23 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
 - **If C2 is worse on dev,** variants such as weighting dense higher or taking more candidates per list go in the design log as "considered", and we adopt one only if dev data justifies it.
 - **Try it:** re-run this comparison with your own questions. The code is `search_dense`, `search_bm25` and `load_index("c1")` in `src/indexing.py`.
 
-### ⬜ Step 6.3 — C3: cross-encoder reranking
+### ✅ Step 6.3 — C3: cross-encoder reranking
 - **Concept:** embeddings encode the question and chunk *separately* (fast but rough). A **cross-encoder** reads the question and chunk *together* and scores relevance much more accurately, but it's too slow to run on every chunk. So: retrieve 30 cheaply, then rerank those 30 and keep the top 5.
-- **To do:** `bge-reranker-base` on the C2 candidates (runs locally).
+- **Done (2026-12-06):** `reranked_candidates()` / `retrieve_c3()` in `src/generate.py`: `BAAI/bge-reranker-base` re-scores C2's 30 fused candidates (on the laptop GPU, ~1 s per question), top 5 to the LLM. Answers in `results/c3/`. Cost ~$0.04. The model downloads once to `~/.cache/huggingface/`.
+- **Results on dev:**
+
+  | Metric | C0 | C1 | C2 | C3 | C3 vs C2 (95% CI) | C3 vs C0 (95% CI) |
+  |---|---|---|---|---|---|---|
+  | Recall@5 | 0.53 | 0.62 | 0.59 | **0.68** | +0.09 [−0.02, +0.21] | **+0.15 [+0.01, +0.31]** |
+  | Hit Rate@5 | 0.72 | 0.76 | 0.72 | **0.79** | +0.07 [0.00, +0.17] | +0.07 [−0.10, +0.24] |
+  | MRR | 0.53 | 0.69 | 0.57 | 0.68 | +0.10 [−0.01, +0.22] | +0.14 [−0.02, +0.30] |
+  | Answerable wrongly declined (run 1 / 2) | 3 / 4 | 2 / 2 | 2 / 2 | **0 / 1** | | |
+
+- **What it means:**
+  - The reranker uses C2's wider candidate pool, as predicted: it recovered dev-009 (which C2 lost) and found gold for dev-001, 004 and 010. Only dev-023 got slightly worse.
+  - **C3 vs C0 Recall@5 is the first improvement whose confidence interval excludes 0.** Against C2 alone the gain is borderline.
+  - Wrong declines nearly disappeared (0–1 of 29), because the right passage is now usually in the top 5.
+  - 6 questions still miss every gold section (dev-003, 006, 007, 008, 012, 017); C4 can't fix retrieval misses, since it expands the same top 5.
 
 ### ⬜ Step 6.4 — C4: parent-section expansion
 - **Concept:** search with small chunks (precise), but give the LLM the bigger surrounding section (complete context), e.g. so an exception in a sibling subsection comes along.
