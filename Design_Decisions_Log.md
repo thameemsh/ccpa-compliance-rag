@@ -186,7 +186,7 @@ Search code must call the same `bm25_tokenize()` on queries.
 
 **Smoke test (5 hand-picked questions; a sanity check, not an evaluation):**
 - **Dense search misses exact section numbers.** For "What does section 1798.120 say?", C1 dense search missed §1798.120 while BM25 ranked it first. This supports the hybrid design (C2).
-- **One question can have several correct sections.** For "Can a business refuse my request to delete my data?", both searches ranked **§7022 Requests to Delete** (regulations) first and **§1798.105** (statute) around rank 12–15. §7022 is a correct answer too. **Implication for the question set:** gold labels must list *every* section that answers the question (statute and regulations), not just one.
+- **One question can have several correct sections.** For "Can a business refuse my request to delete my data?", both searches ranked **§7022 Requests to Delete** (regulations) first and **§1798.105** (statute) around rank 12–15. §7022 is a correct answer too. **Implication for the question set:** gold labels must include every section that adds something to the answer, statute and regulations (later refined to the "unique content" rule in Section 13).
 - §1798.105 lands inside the top 30, so the reranker (C3) gets a chance to promote it.
 
 **Considered, not used (sparse):**
@@ -194,11 +194,14 @@ Search code must call the same `bm25_tokenize()` on queries.
 - **Rank-BM25 (`rank_bm25`).** Pure Python and slower, with no saving to disk. bm25s gives the same scores and can save the index.
 - **Tuning k1/b on dev.** Too few dev questions to tune reliably.
 
-**Chosen (C2):** BM25 (`bm25s` or `rank_bm25`) with a custom tokenizer that keeps section numbers like `1798.100` and `7001` as single tokens. Fusion: Reciprocal Rank Fusion with k = 60 over the top-50 from each retriever.
+**Chosen (C2):** BM25 (`bm25s`) with the custom tokenizer above. Fusion: Reciprocal Rank Fusion with k = 60 over the **top 30** from each retriever (30 matches the candidate pool C3 reranks). **Implemented (2026-12-06):** `fused_candidates()` / `retrieve_c2()` in `src/generate.py`.
+
+**Result on dev (2026-12-06):** C2's top 5 was slightly worse than C1's (MRR 0.69 → 0.57; CI excludes 0). BM25 alone is weak on our plain-language questions (MRR 0.47 vs 0.69 dense), and equal-weight RRF lets it push good dense results down (e.g. dev-009). But the fused top-30 pool contains a gold section for 28 of 29 answerable questions vs 24 of 29 for dense alone, so C2's benefit is expected to appear after reranking (C3). Real users also rarely quote section numbers, which is where BM25 shines.
 
 **Considered, not used:**
 - **Weighted score fusion (α·dense + (1−α)·BM25).** Needs score normalization and tuning α on 40 dev questions, which risks overfitting. RRF needs no tuning (Cormack et al. 2009).
 - **SPLADE / learned sparse retrieval.** Better than BM25 in benchmarks, but heavier. BM25 is the standard, explainable choice for exact legal terms.
+- **Weighted RRF (e.g. dense counted twice) or a different k.** Would likely recover C1's top-5 on dev, but choosing weights after seeing the dev result is tuning on 29 questions. Kept as a documented variant; standard RRF stays the C2 condition.
 - **BM25F (field weights for headings).** A small gain for extra complexity. The breadcrumb text already gives headings extra weight.
 
 ## 6. Query processing
@@ -390,6 +393,7 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 - 2026-11-29: Added Section 0b, which separates methods dropped only because of compute or cost from those dropped for other reasons, with a draft summary for the professor.
 - 2026-11-30: Parser implemented and independently checked (Section 2). The statute footnote is now stored as a separate field, with a follow-up for the answering prompt and the question set.
 - 2026-12-02: Generator chosen: Claude Haiku 5.5 at low effort (Section 9). Judge chosen: GPT-6.2 Sol (Section 13). "Temperature 0" dropped because the current API no longer accepts it; replaced by saving all outputs and measuring run-to-run variation.
+- 2026-12-06: C2 run on dev: top-5 retrieval slightly worse than C1 (MRR 0.69 → 0.57, CI excludes 0) because BM25 is weak on plain-language questions and RRF weights it equally; but the fused top-30 pool contains gold for 28/29 questions vs 24/29 for dense alone, which C3 reranks. RRF weights deliberately not tuned after seeing the result.
 - 2026-12-06: C1 run on dev (Recall@5 0.53 → 0.62, MRR 0.53 → 0.69, 45% fewer input tokens; CIs include 0). Found that exact-sentence decline matching misses "partial declines"; decline scoring to move to the judge (Step 7).
 - 2026-12-06: Prompt frozen at v3 (one citation per factual sentence, with an example); result files now include the prompt version. C5 premise rule for uncited sentences added (Section 10).
 - 2026-12-06: Dev questions reviewed in four rounds (Thameem's review; Claude plain-language rewrites and an independent agent check; ChatGPT's review cross-checked by a second independent agent; Thameem's decisions). Now 41 rows (dev-041 added for the CPI adjustment rule). All changes are in `eval/dev_review_log.csv`; all rows were then marked `reviewed`, with all logged changes accepted together. Retrieval metrics now report Recall@5 (primary) and Hit Rate@5 separately, with a "gold = unique content" convention (Section 13).

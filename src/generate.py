@@ -112,7 +112,39 @@ def retrieve_c1(question: str, k: int = TOP_K) -> list[dict]:
     return out
 
 
-RETRIEVERS = {"c0": retrieve_c0, "c1": retrieve_c1}
+RRF_K = 60        # standard Reciprocal Rank Fusion constant (Cormack et al. 2009); not tuned
+CANDIDATES = 30   # how many results each search contributes before fusion
+
+
+def fused_candidates(question: str, n: int = CANDIDATES) -> list[dict]:
+    """Dense top-n and BM25 top-n over the C1 chunks, merged by Reciprocal Rank Fusion.
+
+    RRF score = sum over the two lists of 1 / (RRF_K + rank); a chunk missing from a
+    list gets nothing from it. Returns all fused candidates, best first.
+    """
+    idx = _index("c1")
+    dense = indexing.search_dense(idx, _embedder(), question, n)
+    bm25 = indexing.search_bm25(idx, question, n)
+    d_rank = {cid: i + 1 for i, (cid, _) in enumerate(dense)}
+    b_rank = {cid: i + 1 for i, (cid, _) in enumerate(bm25)}
+    scores = {cid: sum(1 / (RRF_K + r[cid]) for r in (d_rank, b_rank) if cid in r)
+              for cid in set(d_rank) | set(b_rank)}
+    ordered = sorted(scores, key=lambda c: (-scores[c], d_rank.get(c, 10**6)))  # ties: better dense rank first
+    out = []
+    for cid in ordered:
+        c = idx["chunks"][cid]
+        out.append({"chunk_id": cid, "score": round(scores[cid], 5),
+                    "dense_rank": d_rank.get(cid), "bm25_rank": b_rank.get(cid),
+                    "doc": c["doc"], "sections": c["sections"], "text": c["text"]})
+    return out
+
+
+def retrieve_c2(question: str, k: int = TOP_K) -> list[dict]:
+    """C2: C1 chunks, hybrid search (dense + BM25 fused with RRF), top k."""
+    return [{"rank": i + 1, **p} for i, p in enumerate(fused_candidates(question)[:k])]
+
+
+RETRIEVERS = {"c0": retrieve_c0, "c1": retrieve_c1, "c2": retrieve_c2}
 
 
 # --------------------------------------------------------------------------

@@ -264,9 +264,23 @@ Each step: build the component → run dev → score → compare with the previo
   - 7 questions still miss every gold section (dev-003, 006, 007, 008, 010, 012, 017). These are the targets for C2 (keyword search) and C3 (reranking).
 - **Measurement issue found:** C1 "declined" fewer unanswerable questions, but in every case the answer starts with "The provided text does not say…" and then adds related rules (dev-037, 039, 040). That is arguably a correct decline (the guide accepts it for dev-040), but our exact-sentence check counts it as answering. **To fix before Step 7:** have the judge classify each answer as full answer / partial decline / decline, instead of matching one sentence.
 
-### ⬜ Step 6.2 — C2: hybrid search (BM25 + dense, RRF)
+### ✅ Step 6.2 — C2: hybrid search (BM25 + dense, RRF)
 - **Concept:** dense and keyword search fail on different questions. **Reciprocal Rank Fusion** merges the two ranked lists: each chunk scores Σ 1/(60 + rank) across lists, which needs no score calibration.
-- **To do:** `retrieve_c2()`: top 30 from each, fuse, keep the top 5.
+- **Done (2026-12-06):** `fused_candidates()` and `retrieve_c2()` in `src/generate.py`: dense top 30 + BM25 top 30 over the C1 chunks, fused with RRF (k = 60, not tuned), top 5 to the LLM. Answers in `results/c2/`. Cost ~$0.04. Compare any two conditions with `python eval/compare_conditions.py c1 c2`.
+- **Results on dev (C1 → C2):**
+
+  | Metric | C1 | C2 | Change (95% CI) |
+  |---|---|---|---|
+  | Recall@5 | 0.62 | 0.59 | −0.03 [−0.12, +0.03] |
+  | Hit Rate@5 | 0.76 | 0.72 | −0.03 [−0.10, +0.00] |
+  | MRR | 0.69 | 0.57 | **−0.12 [−0.24, −0.00]** |
+  | Citations pointing to gold/related sections | 85% | 80% | |
+
+- **Why C2 didn't help in the top 5:**
+  - BM25 alone is much weaker on our questions (MRR 0.47 vs 0.69 for dense). Our questions are deliberately written in plain language, with no section numbers or legal wording for keywords to match, and RRF weights both searches equally, so the weaker list pulls good dense results down.
+  - dev-009 ("sensitive personal information") dropped out exactly as in Worked example 2 above.
+- **Why C2 still matters:** BM25 finds gold sections that dense search ranks low or misses (dev-007, dev-010 at BM25 rank 4). **In the top 30, at least one gold section is present for 28 of 29 questions with both searches, vs 24 of 29 with dense alone.** C3's reranker re-scores those 30 fused candidates, so C2's value should show up in C3.
+- **Not done (on purpose):** re-weighting RRF toward dense, or changing k. That would be tuning on 29 questions after seeing the result; it's listed in the design log as a considered variant.
 - **Files:** code `src/generate.py` (`retrieve_c2`, *planned*), using `search_dense` and `search_bm25` from `src/indexing.py` on `data/index/c1/`; answers to `results/c2/` *(planned)*.
 
 **Why two searches?**
