@@ -97,6 +97,25 @@ def main():
             total += len(cited); good += sum(x in ok for x in cited)
         print(f"   {c.upper()}: {good}/{total} = {good / total:.0%}" if total else f"   {c.upper()}: no citations")
 
+    # Proxy for answer completeness until the LLM judge exists: what share of a question's
+    # gold subsections does the answer cite? A citation counts if it is the gold provision
+    # or a more specific part of it (e.g. 7022(f)(1) counts for gold 7022(f)).
+    print("\nGold-subsection citation recall (answerable, mean over runs; completeness proxy):")
+    full = re.compile(r"\[§ ?([0-9.]+(?:\([^\]\s]*?\))*)\]")
+    per_q = {}
+    for c in (args.a, args.b):
+        per_q[c] = {}
+        for q in ans:
+            gold = split_ids(Q[q]["gold_provisions"])
+            vals = []
+            for run in R[c].values():
+                cited = [x.rstrip(".") for x in full.findall(run[q]["answer"] or "")]
+                vals.append(sum(any(x == g or x.startswith(g + "(") for x in cited) for g in gold) / len(gold))
+            per_q[c][q] = sum(vals) / len(vals)
+    d = [per_q[args.b][q] - per_q[args.a][q] for q in ans]; lo, hi = bootstrap_ci(d)
+    ma = sum(per_q[args.a].values()) / len(ans); mb = sum(per_q[args.b].values()) / len(ans)
+    print(f"   {A} {ma:.3f}  {B} {mb:.3f}  diff {mb - ma:+.3f}  [{lo:+.3f}, {hi:+.3f}]{'  *' if lo > 0 or hi < 0 else ''}")
+
 
 if __name__ == "__main__":
     main()

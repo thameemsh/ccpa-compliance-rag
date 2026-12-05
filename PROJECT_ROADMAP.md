@@ -347,9 +347,20 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
   - Wrong declines nearly disappeared (0–1 of 29), because the right passage is now usually in the top 5.
   - 6 questions still miss every gold section (dev-003, 006, 007, 008, 012, 017); C4 can't fix retrieval misses, since it expands the same top 5.
 
-### ⬜ Step 6.4 — C4: parent-section expansion
+### ✅ Step 6.4 — C4: parent-section expansion
 - **Concept:** search with small chunks (precise), but give the LLM the bigger surrounding section (complete context), e.g. so an exception in a sibling subsection comes along.
-- **To do:** replace each top chunk with its parent section, capped near 1,500 tokens.
+- **Done (2026-12-06):** `retrieve_c4()` in `src/generate.py`. C3's top 5 chunks are grouped by parent section (one passage per section). A section of at most 1,500 tokens is sent whole (92 of 147 passages on dev); a larger one is sent as the retrieved chunk(s) plus neighbouring subsections, added one at a time on alternating sides up to 1,500 tokens (55 passages). On average 3.6 passages and ~3,200 tokens of law per question (max ~7,100). Answers in `results/c4/`. Cost ~$0.07.
+- **Results on dev:** retrieval is the same as C3 (same sections; C4 only enlarges them), so C4 is measured on the answers.
+
+  | Metric | C0 | C1 | C2 | C3 | C4 |
+  |---|---|---|---|---|---|
+  | Gold-subsection citation recall (completeness proxy) | 0.31 | 0.52 | 0.40 | 0.51 | **0.62** |
+  | Citations pointing to gold/related sections | 76% | 85% | 80% | 82% | **88%** |
+  | Input tokens per question | ~3,900 | ~2,100 | ~2,100 | ~2,200 | ~5,600 |
+
+  - **Gold-subsection citation recall** = share of a question's gold subsections that the answer cites (a free proxy for completeness until the judge exists; `eval/compare_conditions.py`). Every step's change on this proxy has a 95% CI excluding 0: C1 +0.21, C2 −0.11, C3 +0.11, **C4 +0.11**; C0 → C4 **+0.31 [+0.16, +0.47]**.
+  - With whole sections, the model cites the specific subsections (exceptions, conditions) that a single chunk left out.
+  - Cost: ~2.6× the input tokens of C3; still well under $0.04 per 41 answers.
 
 ### ⬜ Step 6.5 — C5: NLI verification
 - **Concept:** an NLI (natural language inference) model reads a premise and a claim and says whether the premise **entails** the claim. We check every answer sentence against the passage it cites and remove sentences that aren't supported. This targets hallucination.

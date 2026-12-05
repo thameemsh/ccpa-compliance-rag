@@ -179,7 +179,88 @@ def retrieve_c3(question: str, k: int = TOP_K) -> list[dict]:
             for i, p in enumerate(reranked_candidates(question)[:k])]
 
 
-RETRIEVERS = {"c0": retrieve_c0, "c1": retrieve_c1, "c2": retrieve_c2, "c3": retrieve_c3}
+PARENT_MAX_TOKENS = 1500  # C4: whole sections up to this size; larger ones get a window of neighbouring subsections
+
+
+def _sections_data() -> dict:
+    """Section texts, C1 chunks grouped by section (in document order), and a token counter."""
+    if "sections" not in _cache:
+        sections = {}
+        with open(ROOT / "data" / "processed" / "sections.jsonl", encoding="utf-8") as f:
+            for line in f:
+                s = json.loads(line)
+                sections[s["id"]] = s
+        by_section: dict[str, list[dict]] = {}
+        for c in _index("c1")["chunks"].values():  # chunk dict keeps file order = document order
+            by_section.setdefault(c["parent_section"], []).append(c)
+        tokenizer = _embedder().tokenizer
+        _cache["sections"] = {
+            "sections": sections, "by_section": by_section,
+            "count": lambda t: len(tokenizer(t, add_special_tokens=False)["input_ids"]),
+        }
+    return _cache["sections"]
+
+
+def _window_text(chunks: list[dict]) -> str:
+    """Join neighbouring C1 chunks of one section: keep the first header, drop repeated
+    headers and repeated lead-in lines (C1 repeats a parent sentence in each child chunk)."""
+    lines, seen = [], set()
+    for i, c in enumerate(chunks):
+        body = c["text"].split("\n")
+        for line in (body if i == 0 else body[1:]):
+            key = line.strip()
+            if len(key) > 40 and not key.startswith("[§") and key in seen:
+                continue
+            seen.add(key)
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def retrieve_c4(question: str, k: int = TOP_K) -> list[dict]:
+    """C4: C3's top-k chunks expanded to their parent sections (one passage per section).
+
+    A section of at most PARENT_MAX_TOKENS is sent whole. A larger section is sent as the
+    retrieved chunk(s) plus neighbouring subsections, added one at a time on alternating
+    sides, until the window reaches PARENT_MAX_TOKENS.
+    """
+    data = _sections_data()
+    top = retrieve_c3(question, k)
+    groups: dict[str, list[dict]] = {}
+    for p in top:  # dict keeps first-seen order = best rank first
+        groups.setdefault(_index("c1")["chunks"][p["chunk_id"]]["parent_section"], []).append(p)
+
+    out = []
+    for sec_id, hits in groups.items():
+        sec = data["sections"][sec_id]
+        chunks = data["by_section"][sec_id]
+        header = chunks[0]["text"].split("\n", 1)[0]  # e.g. "CCPA Statute § 1798.105 — ..."
+        full = header + "\n" + sec["text"]
+        if data["count"](full) <= PARENT_MAX_TOKENS:
+            text, mode = full, "full_section"
+        else:
+            pos = {c["chunk_id"]: i for i, c in enumerate(chunks)}
+            hit_pos = sorted(pos[h["chunk_id"]] for h in hits)
+            fits = lambda a, b: data["count"](_window_text(chunks[a:b + 1])) <= PARENT_MAX_TOKENS
+            # Start from the span covering all retrieved chunks of this section if it fits,
+            # otherwise from the best-ranked one; then grow by one neighbour at a time.
+            lo, hi = (hit_pos[0], hit_pos[-1]) if fits(hit_pos[0], hit_pos[-1]) else (pos[hits[0]["chunk_id"]],) * 2
+            grow_left = True
+            while lo > 0 or hi < len(chunks) - 1:
+                left_ok = lo > 0 and (grow_left or hi == len(chunks) - 1)
+                a, b = (lo - 1, hi) if left_ok else (lo, hi + 1)
+                if not fits(a, b):
+                    break
+                lo, hi, grow_left = a, b, not grow_left
+            text, mode = _window_text(chunks[lo:hi + 1]), "subsection_window"
+        best = hits[0]
+        out.append({"rank": len(out) + 1, "chunk_id": best["chunk_id"],
+                    "hit_chunk_ids": [h["chunk_id"] for h in hits], "score": best["score"],
+                    "doc": sec["doc"], "sections": [sec_id], "mode": mode,
+                    "tokens": data["count"](text), "text": text})
+    return out
+
+
+RETRIEVERS = {"c0": retrieve_c0, "c1": retrieve_c1, "c2": retrieve_c2, "c3": retrieve_c3, "c4": retrieve_c4}
 
 
 # --------------------------------------------------------------------------

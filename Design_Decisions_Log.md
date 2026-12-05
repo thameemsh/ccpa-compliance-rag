@@ -230,6 +230,8 @@ Search code must call the same `bm25_tokenize()` on queries.
 
 **Chosen (C4):** For each of the top-5 child chunks, add its parent section, removing duplicates when several children share a parent. If a parent is over ~1,500 tokens, include the child plus its neighbouring subsections instead of the whole section. Citations are scored at the **section** level, with subsection accuracy reported as a secondary number.
 
+**Implemented (2026-12-06):** `retrieve_c4()` in `src/generate.py`, token counts with the bge tokenizer. Large sections: start from the span covering all retrieved chunks of that section (or the best one if the span is too big) and add neighbouring C1 chunks on alternating sides until 1,500 tokens; repeated chunk headers and repeated lead-in lines are removed. The statute footnote stays out (as in C0–C3); prompt rule 5 handles `*` amounts. **Dev result:** 3.6 passages and ~3,200 tokens of law per question; gold-subsection citation recall 0.51 (C3) → 0.62, 95% CI of the difference [+0.04, +0.19]; citations to gold/related sections 82% → 88%.
+
 **Considered, not used:**
 - **Following cross-references automatically** (e.g. "as defined in Section 1798.140" → also retrieve 1798.140). Directly relevant to legal text, but complex. Deferred: we'll count how many errors come from unfollowed cross-references and report it as future work.
 - **Always sending whole sections (no child level).** Makes retrieval less precise. The child/parent split gives precise retrieval and complete context.
@@ -395,6 +397,7 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 - 2026-11-29: Added Section 0b, which separates methods dropped only because of compute or cost from those dropped for other reasons, with a draft summary for the professor.
 - 2026-11-30: Parser implemented and independently checked (Section 2). The statute footnote is now stored as a separate field, with a follow-up for the answering prompt and the question set.
 - 2026-12-02: Generator chosen: Claude Haiku 5.5 at low effort (Section 9). Judge chosen: GPT-6.2 Sol (Section 13). "Temperature 0" dropped because the current API no longer accepts it; replaced by saving all outputs and measuring run-to-run variation.
+- 2026-12-06: C4 run on dev: parent-section expansion raises gold-subsection citation recall 0.51 → 0.62 (C0 0.31) at ~2.6× input tokens. Added this completeness proxy to `eval/compare_conditions.py` until the judge exists.
 - 2026-12-06: C3 run on dev: reranking C2's 30 candidates gives Recall@5 0.68 (C0 0.53; first CI excluding 0 vs C0), wrong declines 0–1/29.
 - 2026-12-06: C2 run on dev: top-5 retrieval slightly worse than C1 (MRR 0.69 → 0.57, CI excludes 0) because BM25 is weak on plain-language questions and RRF weights it equally; but the fused top-30 pool contains gold for 28/29 questions vs 24/29 for dense alone, which C3 reranks. RRF weights deliberately not tuned after seeing the result.
 - 2026-12-06: C1 run on dev (Recall@5 0.53 → 0.62, MRR 0.53 → 0.69, 45% fewer input tokens; CIs include 0). Found that exact-sentence decline matching misses "partial declines"; decline scoring to move to the judge (Step 7).
