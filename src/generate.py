@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import indexing  # noqa: E402
 
-QUESTION_FILES = {"dev": ROOT / "eval" / "dev_questions_draft.csv",
+QUESTION_FILES = {"dev": ROOT / "eval" / "dev_questions.csv",
                   "test": ROOT / "eval" / "test_questions.csv"}
 RESULTS = ROOT / "results"
 

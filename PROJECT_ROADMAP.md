@@ -33,7 +33,7 @@ Final Project/
 │   ├── indexing.py               ← Steps 2.1–2.2
 │   └── generate.py               ← Steps 4.1–4.5 (retrieval + prompt + LLM call)
 ├── eval/                         ← Phase 3 and scoring scripts
-│   ├── dev_questions_draft.csv   ← Step 3.1
+│   ├── dev_questions.csv         ← Step 3.1 (the 40 dev questions)
 │   └── QUESTION_GUIDE.md         ← how to review/write questions
 └── results/                      ← saved outputs of every run
     └── c0/dev_run1.jsonl         ← Step 4.3: the pilot answers
@@ -58,17 +58,45 @@ documents                        question                               question
                                    → (verify the answer / decline)           confidence intervals
 ```
 
-What makes our project a *study* rather than just an app is that we build the online part **one component at a time** (C0 → C6) and measure what each component adds.
+What makes our project a *study* rather than just an app is that we build the online part **one component at a time** (C0 → C6) and measure what each component adds. The next section summarises the seven conditions.
 
-| Condition | Adds | Part of the pipeline it improves |
-|---|---|---|
-| C0 | Baseline: fixed 400-token chunks, dense search, top 5 | — |
-| C1 | Chunks that follow the law's sections and subsections | Chunking |
-| C2 | Keyword search (BM25) combined with dense search | Retrieval |
-| C3 | Cross-encoder reranker | Retrieval precision |
-| C4 | Send the full parent section, not just the chunk | Context building |
-| C5 | NLI check removes sentences the passages don't support | Answer faithfulness |
-| C6 | Classifier decides when to decline | Knowing when not to answer |
+---
+
+## The seven conditions (C0–C6) at a glance
+
+A **condition** is one complete version of the system. Each condition is **the previous one plus exactly one new component**, so the difference between C*n* and C*n−1* measures that component alone. This design is called an **ablation ladder**.
+
+**What stays the same in every condition:** the documents, the question set, the answering LLM (Claude Haiku 5.5), the prompt, and the number of passages given to the LLM (5).
+
+```
+C0 ──+ section chunks──▶ C1 ──+ BM25 + RRF──▶ C2 ──+ reranker──▶ C3 ──+ parent sections──▶ C4 ──+ NLI check──▶ C5 ──+ decline classifier──▶ C6
+└──────────────────────── retrieval & context ────────────────────────────────┘   └──────── checks on C4's answers ────────┘
+                 (each of C0–C4 makes its own LLM calls)                               (no new LLM calls)
+```
+
+| | Name | What it adds | Chunks searched | How the 5 passages are chosen | What the LLM sees | Problem it targets | Possible downside | Status |
+|---|---|---|---|---|---|---|---|---|
+| **C0** | Baseline | — | C0: fixed 400-token windows, 50 overlap (238 chunks) | Dense search, top 5 | 5 chunks, ~2,000 tokens | — (the typical tutorial setup we compare against) | Windows cut through rules and mix sections; misses exact terms | ✅ built, 🔶 piloted |
+| **C1** | Section-aware chunks | Chunks follow the law's sections/subsections, with a header and parent sentence | C1: section-aware (883 chunks) | Dense search, top 5 | 5 chunks, ~600 tokens | Chunks that cut a rule in half; imprecise citations | Smaller chunks give the LLM less context | ⬜ index built, run not yet |
+| **C2** | Hybrid search | Keyword search (BM25) merged with dense search by RRF | C1 | Dense top 30 + BM25 top 30 → RRF → top 5 | 5 chunks, ~600 tokens | Exact terms and section numbers that dense search blurs | A chunk found by only one search can drop out (see Step 6.2) | ⬜ |
+| **C3** | Reranking | Cross-encoder `bge-reranker-base` re-scores candidates | C1 | C2's 30 fused candidates → reranker → top 5 | 5 chunks, ~600 tokens | Right chunk retrieved but ranked too low | Slower (runs locally, ~seconds per question) | ⬜ |
+| **C4** | Parent-section expansion | Each top chunk is replaced by its full parent section (capped near 1,500 tokens) | C1 | Same as C3 | Up to 5 sections, up to ~7,500 tokens | Exceptions or conditions sitting in a sibling subsection | More text means more noise for the LLM | ⬜ |
+| **C5** | NLI verification | Each answer sentence is checked against its cited passage; unsupported sentences are removed | — | Same as C4 (reuses C4's saved answers) | Same as C4 | Hallucinated or unsupported claims | May remove correct sentences that paraphrase the law | ⬜ |
+| **C6** | Decline classifier | Logistic regression decides "answer" vs "decline" from retrieval and NLI signals | — | Same as C4 | Same as C4 | Answering questions the documents don't cover | May wrongly decline answerable questions | ⬜ |
+
+**Which comparison answers which question:**
+
+| Comparison | What it tells us |
+|---|---|
+| C1 vs C0 | Does chunking by legal structure beat fixed-size chunks? |
+| C2 vs C1 | Does adding keyword search help? |
+| C3 vs C2 | Does reranking put the right passages in the top 5? |
+| C4 vs C3 | Does giving the LLM whole sections improve answers? |
+| C5 vs C4 | Does the NLI check remove unsupported claims (and at what cost)? |
+| C6 vs C5 | Does the classifier decline the right questions? |
+| **C6 vs C0** | **The headline: how much better is the full pipeline than the baseline?** |
+
+**Which metrics move where:** C0–C3 mainly change **retrieval** metrics (Recall@5, Hit Rate@5, MRR), and through them answer quality. C4 mainly changes **answer correctness and completeness**. C5 mainly changes **unsupported claims and citation precision**. C6 mainly changes **decline precision/recall**.
 
 ---
 
@@ -131,9 +159,10 @@ What makes our project a *study* rather than just an app is that we build the on
 
 ### 🔶 Step 3.1 — Dev questions (40)
 - **Concept:** you can't improve what you don't measure. A question set with **gold labels** (which sections contain the answer, plus a reference answer) is the ground truth for every metric. "Dev" questions are the ones we're allowed to look at while tuning.
-- **Our version:** `eval/dev_questions_draft.csv`: 28 answerable and 12 unanswerable, drafted by Claude.
-- **👤 To do:** both of us review every row using `eval/QUESTION_GUIDE.md`; 20 rows are labelled by both of us independently to measure agreement.
-- **Files:** `eval/dev_questions_draft.csv` (open in Excel or Google Sheets), `eval/QUESTION_GUIDE.md`. To check a gold label, look the id up in `data/processed/provisions.jsonl` or in the PDFs in `data/raw/`.
+- **Our version:** `eval/dev_questions.csv`: 41 questions (29 answerable, 12 unanswerable), drafted by Claude, reviewed by Thameem, and cross-checked by ChatGPT and two independent Claude agents (2026-12-06). Every change is recorded in `eval/dev_review_log.csv`.
+- **👤 To do:** Thameem confirms the flagged changes, then sets `status = reviewed` with initials.
+- **Skipped:** independent double-labelling of 20 rows. Labels have one human reviewer plus AI cross-checks; reported as a limitation.
+- **Files:** `eval/dev_questions.csv` (open in Excel or Google Sheets), `eval/QUESTION_GUIDE.md`. To check a gold label, look the id up in `data/processed/provisions.jsonl` or in the PDFs in `data/raw/`.
 
 ### ⬜ Step 3.2 — Test questions (~80)
 - **Concept:** the **test set** is run once at the very end, with nothing tuned on it. That's what makes the final numbers honest.
@@ -175,12 +204,15 @@ What makes our project a *study* rather than just an app is that we build the on
 
 ## Phase 5 — Retrieval scoring (offline, free)
 
-### ⬜ Step 5.1 — Retrieval metrics script
-- **Concept:** score retrieval separately from the answers, so a bad answer can be traced to its cause: was the right text never found, or found but misused?
-  - **Recall@5:** did any gold section appear in the top 5?
+### ✅ Step 5.1 — Retrieval metrics script
+- **Concept:** score retrieval separately from the answers, so a bad answer can be traced to its cause: was the right text never found, or found but misused? All three metrics are computed on answerable questions only.
+  - **Recall@5 (primary):** what share of the question's gold sections appeared in the top 5? Finding 1 of 2 gold sections → 0.5. Measures how *complete* the evidence is.
+  - **Hit Rate@5:** did *at least one* gold section appear in the top 5 (1 or 0)? Measures whether *any* evidence was found. Many RAG papers call this "recall", so we always use the exact name.
   - **MRR (mean reciprocal rank):** how high was the first gold section? Rank 1 → 1.0, rank 2 → 0.5, …
-- **To do:** `eval/score_retrieval.py`, which reads the saved retrieval results (no API calls).
-- **Files:** code `eval/score_retrieval.py` *(planned)*; reads `results/<condition>/*.jsonl` and `eval/dev_questions_draft.csv`; writes `results/metrics/retrieval_dev.csv` *(planned)*.
+  - Recall and Hit Rate are the same when a question has only one gold section. They only work as intended if gold sections are **complementary** (each adds something unique), which is our labelling rule in `eval/QUESTION_GUIDE.md`.
+- **Example:** on the 10-question C0 pilot (scored against the reviewed gold labels), Hit Rate@5 = 0.60 but Recall@5 = 0.32. C0 usually found the regulation but missed the matching statute section.
+- **Try it:** `python eval/score_retrieval.py results/c0/dev_run1.jsonl`.
+- **Files:** code `eval/score_retrieval.py`; reads `results/<condition>/*.jsonl` and `eval/dev_questions.csv`; prints per-question and average scores (saving to `results/metrics/` is *planned*).
 
 ---
 
@@ -197,6 +229,53 @@ Each step: build the component → run dev → score → compare with the previo
 ### ⬜ Step 6.2 — C2: hybrid search (BM25 + dense, RRF)
 - **Concept:** dense and keyword search fail on different questions. **Reciprocal Rank Fusion** merges the two ranked lists: each chunk scores Σ 1/(60 + rank) across lists, which needs no score calibration.
 - **To do:** `retrieve_c2()`: top 30 from each, fuse, keep the top 5.
+- **Files:** code `src/generate.py` (`retrieve_c2`, *planned*), using `search_dense` and `search_bm25` from `src/indexing.py` on `data/index/c1/`; answers to `results/c2/` *(planned)*.
+
+**Why two searches?**
+
+| | Dense search (embeddings) | Keyword search (BM25) |
+|---|---|---|
+| How it works | Compares the *meaning* of the question and each chunk as vectors | Scores chunks by how many of the question's words they contain, weighting rare words more |
+| Good at | Paraphrases: "fix wrong info about me" ≈ "correct inaccurate personal information" | Exact terms: "1798.120", "ADMT", "cybersecurity audit" |
+| Bad at | Exact numbers and codes | Synonyms: "delete" won't match "erase" |
+
+BM25 sees a question as stemmed keywords. Our tokenizer turns *"Can a consumer stop a business from selling their data under section 1798.120?"* into `['consum', 'stop', 'busi', 'sell', 'data', 'section', '1798.120']`: filler words dropped, words stemmed, section number kept whole.
+
+**How RRF merges them.** Raw scores can't be added: dense scores are about 0.6–0.8, BM25 scores about 5–30. RRF uses only ranks:
+
+> **RRF score = 1/(60 + rank in dense list) + 1/(60 + rank in BM25 list)** (0 for a list the chunk isn't in)
+
+Rank 1 is worth 1/61 ≈ 0.0164 and rank 10 is worth 1/70 ≈ 0.0143. The constant 60 stops a single first place from dominating. **Chunks ranked well by both searches win.**
+
+**Worked example 1: fusion helps.** *"Can a consumer stop a business from selling their data under section 1798.120?"* (C1 index, computed 2026-12-05)
+
+| Rank | Dense top 5 | BM25 top 5 | RRF top 5 |
+|---|---|---|---|
+| 1 | 1798.120(d) | 7001(yy) ✗ off-topic | **1798.120(d)** (dense 1, BM25 3) |
+| 2 | 1798.120(b) | 1798.120(b) | **1798.120(b)** (dense 2, BM25 2) |
+| 3 | 1798.140(ad)(2) | 1798.120(d) | **1798.120(a)** (dense 5, BM25 5) |
+| 4 | 1798.135(c)(4) | 7001(rr) | 1798.115(d) (dense 6, BM25 6) |
+| 5 | 1798.120(a) | 1798.120(a) | 1798.135(c)(3) (dense 9, BM25 9) |
+
+BM25's off-topic #1 wasn't in dense's list, so fusion dropped it; the three parts of § 1798.120 took the top three places.
+
+**Worked example 2: fusion backfires.** *"What counts as sensitive personal information under the CCPA?"* (gold: § 1798.140)
+
+| Rank | Dense top 5 | BM25 top 5 | RRF top 5 |
+|---|---|---|---|
+| 1 | **1798.140(ae)** ✓ the definition | **1798.140(e)(1)** ✓ | 1798.100(a) (dense 8, BM25 2) |
+| 2 | 1798.121(d) | 1798.100(a) | 1798.121(c) (dense 9, BM25 4) |
+| 3 | 7027(i) | 7014(a) | 7027(i) (dense 3, BM25 14) |
+| 4 | 7011(e)(2)(E) | 1798.121(c) | 1798.135(a)(2) (dense 15, BM25 5) |
+| 5 | 7001(bbb) | 1798.135(a)(2) | 1798.121(b) (dense 22, BM25 7) |
+
+Each list's #1 was missing from the other list's top 30, so each scored only 1/61 ≈ 0.016, while chunks both lists ranked as mediocre scored about 0.030. **Neither part of § 1798.140 made the fused top 5.** This is a known weakness of RRF: it rewards agreement, so a chunk found by only one method can lose even at #1.
+
+**What we do about it:**
+- **Don't redesign from one example.** We measure C1 vs C2 on all 40 dev questions and report what happens, including which question types gain (section numbers, exact terms) and which lose (definitions).
+- **C3 should repair it.** The reranker re-scores all 30 fused candidates, and 1798.140(ae) is still among them.
+- **If C2 is worse on dev,** variants such as weighting dense higher or taking more candidates per list go in the design log as "considered", and we adopt one only if dev data justifies it.
+- **Try it:** re-run this comparison with your own questions. The code is `search_dense`, `search_bm25` and `load_index("c1")` in `src/indexing.py`.
 
 ### ⬜ Step 6.3 — C3: cross-encoder reranking
 - **Concept:** embeddings encode the question and chunk *separately* (fast but rough). A **cross-encoder** reads the question and chunk *together* and scores relevance much more accurately, but it's too slow to run on every chunk. So: retrieve 30 cheaply, then rerank those 30 and keep the top 5.
@@ -227,8 +306,8 @@ Each step: build the component → run dev → score → compare with the previo
 
 ### ⬜ Step 7.2 — 👤 Human check of the judge
 - **Concept:** **Cohen's κ** measures agreement between two graders beyond chance. If the judge agrees with us well (κ around 0.6 or higher), we can trust it on the rest.
-- **👤 To do:** we both hand-score about 30 answers.
-- **Files:** `eval/human_scores.csv` *(planned)*: one row per answer with each person's grade.
+- **👤 To do:** Thameem hand-scores about 30 answers; Cohen's κ is computed between the judge and these human grades.
+- **Files:** `eval/human_scores.csv` *(planned)*: one row per answer with the human grade and the judge's grade.
 
 ### ⬜ Step 7.3 — Other metrics
 - **Unsupported claims** per answer (RAGTruth categories), **citation precision** (do the cited sections actually support the sentence?), **decline precision/recall** (on unanswerable questions), and **wrong declines** (on answerable ones).

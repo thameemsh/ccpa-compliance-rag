@@ -303,15 +303,15 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
   - company-specific facts
   - questions that need legal judgment
 - Each question records its gold section(s), subsection(s), a reference answer, its type, and who wrote it.
-- About 20 questions are labelled by both of us to check agreement.
+- ~~About 20 questions are labelled by both of us to check agreement.~~ **Skipped (2026-12-06).** Instead, one human reviewer (Thameem) plus AI cross-checks (ChatGPT and two independent Claude agents), all logged in `eval/dev_review_log.csv`. Reported as a limitation: no inter-annotator agreement figure for the gold labels.
 
-**Progress (2026-11-30):** `eval/dev_questions_draft.csv` has 40 **dev** questions drafted by Claude from the corpus text, and `eval/QUESTION_GUIDE.md` explains how to review them.
-- **Mix:** 28 answerable and 12 unanswerable.
+**Progress (2026-11-30):** 40 **dev** questions drafted by Claude from the corpus text, and `eval/QUESTION_GUIDE.md` explains how to review them. **2026-12-06:** Thameem reviewed all 40 rows (gold labels and reference answers corrected and extended); Claude proposed plain-language rewrites of six questions and an independent agent re-checked every row. The single current file is `eval/dev_questions.csv`; earlier versions are in git history.
+- **Mix (as first drafted):** 28 answerable and 12 unanswerable. After review: 41 rows, 29 answerable and 12 unanswerable.
   - 6 are on new 2026 topics (cybersecurity audits, risk assessments, ADMT, insurance).
   - 7 are exception or negation questions.
   - 3 expect an answer with a caveat because they involve inflation-adjusted `*` amounts.
 - **Checks done:** every gold id exists in the corpus, and every reference answer was written from text read during drafting.
-- **Status: draft.** Both of us must review every row.
+- **Status: draft.** Every row needs human confirmation before it is marked `reviewed`.
 - **Test set (~80 questions) will be written by us, not drafted by an LLM.** This avoids an LLM-written test set that matches LLM-style wording and makes retrieval look easier.
 - Each unanswerable question was checked for absence by searching the corpus (e.g. "GDPR", "Data Protection Officer" and "chatbot" have 0 hits). Several are deliberately "tempting", with nearby related text (HIPAA exemptions, the "outside of California" exemption, audit requirements), to test the decline step properly.
 
@@ -322,8 +322,13 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 ## 13. Metrics & statistics
 
 **Chosen:**
-- **Retrieval:** Recall@5 and MRR, at the section level.
-- **Correctness:** an LLM judge from a **different model family than the generator** scores each answer correct, partial or incorrect against the reference. We both hand-score ~30 answers, and report the judge's agreement with us (Cohen's κ).
+- **Retrieval (section level, answerable questions only; `eval/score_retrieval.py`):**
+  - **Recall@5 (primary):** share of a question's gold sections that appear among the sections of the top 5 chunks, averaged over questions.
+  - **Hit Rate@5:** 1 if at least one gold section is in the top 5, else 0. Often loosely called "recall" in RAG papers; we report both under their exact names. They are identical for single-gold questions.
+  - **MRR:** 1 / rank of the first chunk containing any gold section.
+  - **Gold convention (2026-12-06):** gold sections are **complementary**: a section is gold only if the reference answer needs something unique from it; restatements and indirect sections go in `check_also`. So Recall@5 measures completeness of evidence and Hit Rate@5 measures whether any evidence was found. On the 10-question C0 pilot (scored against the reviewed gold labels) Recall@5 was 0.32 and Hit Rate@5 was 0.60, so the distinction matters.
+  - Considered, not used: **keeping all overlapping sections as gold** (penalises correct retrievals on rows like dev-001); **a sidecar file of interchangeable "OR-groups"** (more precise, but an extra file to maintain for few rows).
+- **Correctness:** an LLM judge from a **different model family than the generator** scores each answer correct, partial or incorrect against the reference. A human (Thameem) hand-scores ~30 answers, and we report the judge's agreement with those grades (Cohen's κ).
   - **Judge chosen (2026-12-02): OpenAI GPT-6.2 Sol** (~$2 / $10 per million tokens, ~$10–20 for all judging). It is stronger than the generator (a judge weaker than the model it grades isn't credible) and from a different family, which avoids a model favouring its own family's answers. Prices came from third-party listings; confirm on OpenAI's pricing page before the full runs.
   - Considered, not used: **GPT-6.2 Astra** (~4× the cost, not needed for a reference-based judgment), **a Gemini Pro model** (equally valid; we chose one provider to keep setup simple), **a Claude model as judge** (same family as the generator).
 - **Unsupported claims:** counted per answer using the RAGTruth categories.
@@ -382,3 +387,4 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 - 2026-11-29: Added Section 0b, which separates methods dropped only because of compute or cost from those dropped for other reasons, with a draft summary for the professor.
 - 2026-11-30: Parser implemented and independently checked (Section 2). The statute footnote is now stored as a separate field, with a follow-up for the answering prompt and the question set.
 - 2026-12-02: Generator chosen: Claude Haiku 5.5 at low effort (Section 9). Judge chosen: GPT-6.2 Sol (Section 13). "Temperature 0" dropped because the current API no longer accepts it; replaced by saving all outputs and measuring run-to-run variation.
+- 2026-12-06: Dev questions reviewed in four rounds (Thameem's review; Claude plain-language rewrites and an independent agent check; ChatGPT's review cross-checked by a second independent agent; Thameem's decisions). Now 41 rows (dev-041 added for the CPI adjustment rule). All changes are in `eval/dev_review_log.csv`; every row stays `draft` until human confirmation. Retrieval metrics now report Recall@5 (primary) and Hit Rate@5 separately, with a "gold = unique content" convention (Section 13).

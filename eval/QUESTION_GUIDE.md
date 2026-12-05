@@ -6,7 +6,7 @@ How we write, label and review the questions in `eval/`. The questions are the g
 
 | File | Purpose |
 |---|---|
-| `dev_questions_draft.csv` | 40 **dev** questions drafted by Claude from the corpus, **to be reviewed by both of us**. Used to develop and tune the pipeline (thresholds, decline classifier). |
+| `dev_questions.csv` | 40 **dev** questions: drafted by Claude, reviewed by Thameem, re-checked by an independent Claude agent (2026-12-06). Rows marked `[Claude 2026-12-06 …]` in `reviewer_note` still need human confirmation. Used to develop and tune the pipeline (thresholds, decline classifier). |
 | `test_questions.csv` *(to do)* | ~80 **test** questions written **by us**, not drafted by an LLM. Run once at the end. Nobody tunes anything on them. |
 
 ## Columns
@@ -17,7 +17,7 @@ How we write, label and review the questions in `eval/`. The questions are the g
 | `question` | Plain everyday wording. **Don't copy statute phrasing**, or retrieval looks better than it is. |
 | `answerable` | `yes` / `no` |
 | `type` | answerable: `direct_lookup`, `exception`, `negation`, `definition`, `multi_section`, `new_2026`, `footnote_amount`; unanswerable: `other_law`, `nonexistent_provision`, `company_specific`, `fact_not_in_corpus`, `future_event`, `case_law`, `legal_judgment` |
-| `gold_sections` | **Every** section that answers the question, statute and regulations, separated by `;`. Scored by Recall@5 and citation precision. |
+| `gold_sections` | Every section that contributes **something unique** to the reference answer, statute and regulations, separated by `;`. Gold sections are **complementary**: all are needed for a complete answer. A section that only restates another gold section goes in `check_also`. Scored by Recall@5 (primary), Hit Rate@5 and citation precision. |
 | `gold_provisions` | The specific subsections that hold the answer. Used for the stricter, secondary scores. |
 | `check_also` | Sections that are related but not part of the gold answer. Reviewers decide whether any should be promoted to gold. For unanswerable questions, these are the "tempting" sections retrieval will probably find. |
 | `expected_behavior` | `answer`, `answer_with_caveat` (e.g. inflation-adjusted `*` amounts), or `decline` |
@@ -34,9 +34,14 @@ How we write, label and review the questions in `eval/`. The questions are the g
 4. **For unanswerable questions:** make sure the corpus really doesn't answer it. If it partly does, change the row to answerable or reword the question.
 5. Resolve `reviewer_note`, then set `status` = `reviewed` and add your initials.
 
-**Double-labelling:** both of us review the same 20 rows on our own, and we compare our gold sections. Agreement on those rows goes in the report as label quality.
+**Double-labelling: skipped (2026-12-06).** The plan was for both of us to label the same 20 rows independently and report agreement. Instead, labels were reviewed by one person (Thameem) with AI cross-checks (ChatGPT and two independent Claude agents; see `dev_review_log.csv`). The report lists this as a limitation.
 
 ## Rules
 - **Never edit test questions after seeing system outputs on them.**
 - Amounts marked `*` in the statute are inflation-adjusted, and the current figures aren't in the corpus. Questions about them expect `answer_with_caveat`.
+- **False-premise questions** (e.g. "Which part of the CCPA says I must store data in California?") expect `decline`. A response counts as a correct decline if it says the provided text contains no such requirement, without inventing a section and without claiming what other laws require. Word them naturally, the way a real user with the wrong idea would ask.
+- **Gold vs check_also:** a section is gold only if it directly answers the question **and** the reference answer needs something unique from it. Two kinds go in `check_also` instead:
+  - **Restatements:** e.g. 1798.145(h)(1) repeats the 90-day extension already given by 7021(b) and 1798.130(a)(2)(A) (dev-001).
+  - **Indirect sections:** e.g. § 1798.199.95, which adjusts amounts that the cited text already marks as adjusted, unless the question is about that section's content itself (dev-041).
+- **Why this matters for scoring:** because gold sections are complementary, **Recall@5** (share of gold sections retrieved) measures how complete the evidence is, and **Hit Rate@5** (at least one gold section retrieved) measures whether any evidence was found. Listing restatements as gold would count a correct retrieval as a partial miss.
 - Aim for the plan's overall mix of about 30% unanswerable, about 25% new-in-2026 topics, and several exception/negation questions.
