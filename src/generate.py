@@ -100,7 +100,19 @@ def retrieve_c0(question: str, k: int = TOP_K) -> list[dict]:
     return out
 
 
-RETRIEVERS = {"c0": retrieve_c0}
+def retrieve_c1(question: str, k: int = TOP_K) -> list[dict]:
+    """C1: section-aware chunks, dense retrieval only (only the chunking changes vs C0)."""
+    idx = _index("c1")
+    hits = indexing.search_dense(idx, _embedder(), question, k)
+    out = []
+    for rank, (cid, score) in enumerate(hits, 1):
+        c = idx["chunks"][cid]
+        out.append({"rank": rank, "chunk_id": cid, "score": round(score, 4),
+                    "doc": c["doc"], "sections": c["sections"], "text": c["text"]})
+    return out
+
+
+RETRIEVERS = {"c0": retrieve_c0, "c1": retrieve_c1}
 
 
 # --------------------------------------------------------------------------

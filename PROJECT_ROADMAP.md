@@ -242,9 +242,27 @@ Each step: build the component → run dev → score → compare with the previo
 
 **Files for every condition:** the retrieval function goes in `src/generate.py` (or `src/retrieval.py` *(planned)* once it grows); answers go to `results/<c1…c4>/dev_v3_run1.jsonl` *(planned)*. C5 and C6 write to `results/c5/` and `results/c6/` *(planned)* without new LLM calls.
 
-### ⬜ Step 6.1 — C1: section-aware chunks
+### ✅ Step 6.1 — C1: section-aware chunks
 - **Concept:** chunks that follow the document's structure keep a rule and its exceptions together and make citations exact.
-- **To do:** `retrieve_c1()` using the C1 index (already built in `data/index/c1/`).
+- **Done (2026-12-06):** `retrieve_c1()` in `src/generate.py` (dense search over `data/index/c1/`, top 5); answers in `results/c1/dev_v3_run1.jsonl` and `dev_v3_run2.jsonl`. Cost ~$0.04.
+- **Results on dev (C0 → C1):**
+
+  | Metric | C0 | C1 | Change (95% CI, paired bootstrap) |
+  |---|---|---|---|
+  | Recall@5 | 0.53 | 0.62 | +0.09 [−0.03, +0.24] |
+  | Hit Rate@5 | 0.72 | 0.76 | +0.03 [−0.10, +0.17] |
+  | MRR | 0.53 | 0.69 | +0.16 [−0.00, +0.31] |
+  | Answerable wrongly declined (run 1 / run 2) | 3 / 4 | 2 / 2 | |
+  | Unanswerable declined with the exact sentence | 10 / 12 | 9 / 9 | |
+  | Citations pointing to gold or related sections | 76% | 85% | |
+  | Input tokens per question | ~3,900 | ~2,100 | −45% |
+
+- **What it means:**
+  - C1 ranks the right section higher (MRR +0.16) and finds more of the gold sections, while sending the LLM 45% less text. Citations got more precise.
+  - **None of the intervals clearly excludes 0.** With 29 answerable dev questions the evidence is suggestive, not conclusive; the 80-question test set gives the real verdict.
+  - C1 improved 6 questions (e.g. dev-009 now finds the sensitive-information definition) and hurt 4, mainly multi-section questions where it found the regulation but lost the statute section (dev-016, dev-028), and dev-003/dev-007.
+  - 7 questions still miss every gold section (dev-003, 006, 007, 008, 010, 012, 017). These are the targets for C2 (keyword search) and C3 (reranking).
+- **Measurement issue found:** C1 "declined" fewer unanswerable questions, but in every case the answer starts with "The provided text does not say…" and then adds related rules (dev-037, 039, 040). That is arguably a correct decline (the guide accepts it for dev-040), but our exact-sentence check counts it as answering. **To fix before Step 7:** have the judge classify each answer as full answer / partial decline / decline, instead of matching one sentence.
 
 ### ⬜ Step 6.2 — C2: hybrid search (BM25 + dense, RRF)
 - **Concept:** dense and keyword search fail on different questions. **Reciprocal Rank Fusion** merges the two ranked lists: each chunk scores Σ 1/(60 + rank) across lists, which needs no score calibration.
