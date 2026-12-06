@@ -376,7 +376,7 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
   - **Most removed sentences look correct.** For dev-011 C5 removed the $100–$750 damages, the reasonable-security condition and the cure rule, all supported by § 1798.150. Common causes: (1) "…which has been adjusted for inflation" (prompt rule 5) — the passages say "as adjusted pursuant to § 1798.199.95", so NLI can't confirm "inflation"; (2) sentences that depend on the previous one ("It also includes…", "This applies to…"); (3) long multi-part sentences.
   - **The NLI model itself is not the problem.** In a controlled test of 8 cleanly-worded true and 6 false claims from the same provisions, the base model kept 8/8 true and removed 6/6 false; the larger `DeBERTa-v3-large` model did no better (removed 5/6 false). The difficulty is checking *answer-style* sentences one at a time.
   - Early fixes during development (subsection premises, list lead-ins, attribution clean-up) cut removals from 17% to 9%; these are general claim-normalisation steps, not threshold tuning.
-- **Still to do:** set the threshold from the judge's sentence labels (Step 7); if NLI flags are mostly wrong, report that C5 removes more supported than unsupported content and consider MiniCheck (design log Section 10) as the stronger checker.
+- **Judge calibration (2026-12-06, `python eval/score_answers.py --calibrate-nli`):** of 169 claims in C4's run-1 answers, the judge marked 10 unsupported (6%). At every NLI threshold up to 0.5, **none** of the claims NLI would remove are ones the judge marked unsupported (0% precision); at 0.7–0.9 only 11–13% are. So on dev, NLI filtering removes supported content at every threshold, and C5 lowers correctness (0.60 → 0.57; 38% → 31% fully correct). **Decision pending** on how C5 enters the final ladder (see design log Section 10).
 
 ### ✅ Step 6.6 — C6: decline classifier
 - **Concept:** a RAG system should say "I don't know" when the documents don't contain the answer, rather than guessing. LLMs are unreliable at judging this themselves, so we train a small classifier on signals such as retrieval scores and NLI support.
@@ -400,10 +400,27 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
 
 ## Phase 7 — Answer evaluation
 
-### ⬜ Step 7.1 — LLM judge for correctness
+### ✅ Step 7.1 — LLM judge for correctness (dev, run 1)
 - **Concept:** grading hundreds of answers by hand is too slow, so an LLM grades each answer against the reference answer (correct / partial / incorrect). The judge must be checked against humans before we trust it.
-- **To do:** judge script with GPT-6.2 Sol; save every judgment.
-- **Files:** code `eval/judge.py` *(planned)*; uses `OPENAI_API_KEY` from `.env`; writes `results/judgments/<condition>_<split>.jsonl` *(planned)*.
+- **Done (2026-12-06):** `eval/judge.py` with `gpt-6.2-sol` (reasoning effort medium, strict JSON schema). One call per answer; the judge sees the question, reference answer, expected behaviour, the passages that condition saw, the answer, and the answer's claims numbered exactly as the NLI step splits them. It returns response type (full answer / partial decline / decline), correctness (correct / partial / incorrect), whether the inflation caveat is given, and a supported/unsupported label with a RAGTruth type for every claim. Identical inputs are cached. Run 1 of all 7 conditions: 226 calls, **~$1.80**.
+- **Files:** `eval/judge.py`; writes `results/judgments/<condition>_dev_v3_run1.jsonl` and `results/judgments/cache.jsonl`. Metrics: `python eval/score_answers.py`; NLI calibration: `python eval/score_answers.py --calibrate-nli`.
+- **Results on dev (run 1, 29 answerable / 12 unanswerable):**
+
+  | Metric | C0 | C1 | C2 | C3 | C4 | C5 | C6 |
+  |---|---|---|---|---|---|---|---|
+  | Correctness score (correct 1, partial 0.5) | 0.40 | 0.50 | 0.47 | 0.52 | **0.60** | 0.57 | 0.57 |
+  | % fully correct | 24% | 28% | 28% | 28% | **38%** | 31% | 31% |
+  | Unanswerable handled correctly | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+  | Answerable wrongly (partly) declined | 52% | 34% | 45% | 31% | **24%** | 28% | 28% |
+  | Decline F1 | 0.62 | 0.71 | 0.65 | 0.73 | **0.77** | 0.75 | 0.75 |
+  | Unsupported claims per answer | 0.29 | 0.22 | 0.27 | **0.15** | 0.24 | 0.24 | 0.24 |
+  | Claims supported by passages | 90% | 93% | 90% | **96%** | 94% | 94% | 94% |
+
+  - **C0 → C6 correctness +0.17, 95% CI [+0.02, +0.31]** (excludes 0). Single steps all have CIs including 0 on 29 questions; the biggest steps are C0→C1 (+0.10) and C3→C4 (+0.09).
+  - **Hallucination is rare:** 90–96% of claims are supported in every condition, and every unsupported claim is a *subtle conflict* (a detail or condition distorted), none invented outright.
+  - **The main failure is under-answering, not wrong answering.** All 12 unanswerable questions are handled correctly in every condition (partial declines count as correct, as the guide intends), but many answerable questions are partly declined because the right passages weren't retrieved (C0: 52%; C4: 24%).
+  - C6 = C5 on run 1: the classifier changed no run-1 answer.
+- **Before trusting these numbers:** Step 7.2 (hand-score ~30 answers to check the judge).
 
 ### ⬜ Step 7.2 — 👤 Human check of the judge
 - **Concept:** **Cohen's κ** measures agreement between two graders beyond chance. If the judge agrees with us well (κ around 0.6 or higher), we can trust it on the rest.
