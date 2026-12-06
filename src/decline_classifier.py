@@ -20,6 +20,7 @@ trained on all dev questions, is saved for the test run.
 
 Usage:
   python src/decline_classifier.py            # dev: out-of-fold predictions -> results/c6/, model -> results/c6/classifier.json
+  python src/decline_classifier.py --split test  # test: apply the saved classifier.json unchanged (no refitting)
 """
 
 from __future__ import annotations
@@ -100,6 +101,8 @@ def main():
     Q = list(csv.DictReader(open(g.QUESTION_FILES[args.split], encoding="utf-8")))
     out_dir = ROOT / "results" / "c6"; out_dir.mkdir(parents=True, exist_ok=True)
     retr = {q["qid"]: retrieval_features(q["question"]) for q in Q}
+    if args.split != "dev":
+        apply_saved(args, Q, retr, out_dir); return
     y = np.array([int(q["answerable"] == "no") for q in Q])
 
     summary = {}
@@ -156,6 +159,37 @@ def main():
             print("standardised coefficients (positive = pushes towards declining):")
             for k, c in sorted(zip(FEATURES, coefs), key=lambda t: -abs(t[1])):
                 print(f"   {k:18s} {c:+.2f}")
+    (out_dir / f"summary_{args.split}.json").write_text(json.dumps(summary, indent=2))
+
+
+def apply_saved(args, Q, retr, out_dir):
+    """Held-out split: use the frozen dev model (classifier.json) as is."""
+    m = json.loads((out_dir / "classifier.json").read_text())
+    assert m["features"] == FEATURES
+    mean, scale, coef = (np.array(m[k]) for k in ("scaler_mean", "scaler_scale", "coef"))
+    y = np.array([int(q["answerable"] == "no") for q in Q])
+    summary = {}
+    for c5_file in sorted((ROOT / "results" / "c5").glob(f"{args.split}_{args.prompt}_run*.jsonl")):
+        run = c5_file.stem.rsplit("_", 1)[1]
+        c5 = {json.loads(l)["qid"]: json.loads(l) for l in open(c5_file, encoding="utf-8")}
+        c4 = {json.loads(l)["qid"]: json.loads(l) for l in open(ROOT / "results" / "c4" / c5_file.name, encoding="utf-8")}
+        nli = {json.loads(l)["qid"]: json.loads(l)["units"]
+               for l in open(ROOT / "results" / "c5" / f"nli_scores_{c5_file.name}", encoding="utf-8")}
+        feats = [{**retr[q["qid"]], **answer_features(c4[q["qid"]], nli[q["qid"]], m["nli_threshold"])} for q in Q]
+        X = np.array([[f[k] for k in FEATURES] for f in feats])
+        p = 1 / (1 + np.exp(-(((X - mean) / scale) @ coef + m["intercept"])))
+        with open(out_dir / c5_file.name, "w", encoding="utf-8") as of:
+            for q, f, pi in zip(Q, feats, p):
+                rec = c5[q["qid"]]
+                decline = bool(pi > m["decision_threshold"]) or rec["declined"]
+                of.write(json.dumps({**rec, "condition": "c6", "source_condition": "c5",
+                                     "answer": g.DECLINE_TEXT if decline else rec["answer"], "declined": decline,
+                                     "c5_answer": rec["answer"], "c5_declined": rec["declined"],
+                                     "classifier": {"p_unanswerable": round(float(pi), 4), "features": {k: round(f[k], 4) for k in FEATURES},
+                                                    "out_of_fold": False, "model": "classifier.json (trained on dev)"}}, ensure_ascii=False) + "\n")
+        summary[run] = {"classifier": _report(y, p > m["decision_threshold"]),
+                        "changed_answers": int(sum((pi > m["decision_threshold"]) and not c5[q["qid"]]["declined"] for q, pi in zip(Q, p)))}
+        print(f"{run}: {summary[run]}")
     (out_dir / f"summary_{args.split}.json").write_text(json.dumps(summary, indent=2))
 
 

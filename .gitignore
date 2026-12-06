@@ -29,3 +29,4 @@ P3_*
 
 # Search indexes (rebuild with: python src/indexing.py)
 data/index/
+logs/

@@ -461,9 +461,35 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
 - **Concept:** with 80 test questions, a 3-point gain might be luck. The **paired bootstrap** resamples the questions 10,000 times to give a 95% confidence interval for each improvement. If the interval excludes 0, the gain is real.
 - **Files:** code `eval/bootstrap.py` *(planned)*; writes the final table to `results/metrics/summary.csv` *(planned)*.
 
-### ⬜ Step 7.5 — Final test run (once)
-- **To do:** freeze everything, run C0–C6 on the test set once, and score it.
-- **Files:** `results/<condition>/test_run1.jsonl` *(planned)*.
+### ✅ Step 7.5 — Final test run (once)
+- **Done (2026-12-06).** Everything frozen as on dev: prompt v3, C5 NLI at 0.5, C6 applying the saved `results/c6/classifier.json` (no refitting; `python src/decline_classifier.py --split test`). One run, 80 questions (56 answerable, 24 unanswerable). Cost: ~$0.21 generation, ~$3.25 judge.
+- **Retrieval (56 answerable):**
+
+  | | C0 | C1 | C2 | C3 |
+  |---|---|---|---|---|
+  | Recall@5 | 0.71 | 0.78 | 0.82 | **0.86** |
+  | Hit Rate@5 | 0.84 | 0.91 | 0.95 | 0.95 |
+  | MRR | 0.63 | 0.80 | 0.84 | 0.84 |
+
+  C0→C3: Recall@5 +0.14 [+0.05, +0.25], MRR +0.21 [+0.11, +0.32] (both exclude 0). C4 retrieves the same sections as C3.
+- **Answers (judge):**
+
+  | | C0 | C1 | C2 | C3 | C4 | C5 | C6 |
+  |---|---|---|---|---|---|---|---|
+  | Correctness score (answerable) | 0.64 | 0.63 | 0.76 | 0.78 | **0.81** | 0.76 | 0.75 |
+  | % fully correct | 55% | 46% | 62% | 66% | **71%** | 62% | 62% |
+  | Unanswerable handled correctly | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+  | Answerable wrongly declined | 34% | 25% | 20% | 14% | **12%** | 14% | 16% |
+  | Decline F1 | 0.72 | 0.77 | 0.81 | 0.86 | **0.87** | 0.86 | 0.84 |
+  | Claims supported by passages | 89% | 92% | **95%** | 93% | 93% | 92% | 92% |
+
+  - **Retrieval improvements carry through to answers:** C0→C4 correctness +0.17 [+0.06, +0.28]; C0→C3 +0.13 [+0.05, +0.22]. The full ladder C0→C6 is +0.11 [−0.02, +0.23] (includes 0), because C5 and C6 give back some of the gain.
+  - **Hybrid search (C2) helped on test** (+0.13 [+0.03, +0.22] over C1), unlike dev, where BM25 hurt the top 5. The test questions use more statutory wording (drafted from official FAQs), which suits keyword search.
+  - **C5 hurt again:** −0.05 [−0.12, 0.00] vs C4, confirming the dev negative finding.
+  - **C6:** the frozen classifier declined 6 more answers: 3 unanswerable (already handled correctly by C5) and 3 answerable (2 already judged incorrect, 1 partial). Net −0.01.
+  - **Hallucination stays rare:** 89–95% of claims supported; almost all unsupported claims are subtle conflicts.
+  - **Test scores are higher than dev** (C4: 0.81 vs 0.60). Likely because the AI-assisted test questions are closer to the law's own wording; see the design log, Section 12.
+- **Files:** `results/<condition>/test_v3_run1.jsonl`, `results/c5/nli_scores_test_v3_run1.jsonl`, `results/c6/summary_test.json`, `results/judgments/<condition>_test_v3_run1.jsonl`. Reproduce the tables with `python eval/score_answers.py --split test` and `python eval/compare_conditions.py c0 c3 --split test`.
 
 ---
 
