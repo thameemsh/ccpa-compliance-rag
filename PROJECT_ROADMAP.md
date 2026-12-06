@@ -362,10 +362,21 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
   - With whole sections, the model cites the specific subsections (exceptions, conditions) that a single chunk left out.
   - Cost: ~2.6× the input tokens of C3; still well under $0.04 per 41 answers.
 
-### ⬜ Step 6.5 — C5: NLI verification
+### 🔶 Step 6.5 — C5: NLI verification (run; threshold provisional)
 - **Concept:** an NLI (natural language inference) model reads a premise and a claim and says whether the premise **entails** the claim. We check every answer sentence against the passage it cites and remove sentences that aren't supported. This targets hallucination.
-- **To do:** `DeBERTa-v3-base-mnli-fever-anli` on C4's saved answers; tune the threshold on dev. No new LLM calls.
-- **Files:** code `src/verify_nli.py` *(planned)*; reads `results/c4/`; writes `results/c5/`.
+- **Done (2026-12-06):** `src/verify_nli.py` checks every factual sentence of C4's saved answers with `DeBERTa-v3-base-mnli-fever-anli` (local, ~5 min for both runs; no LLM calls).
+  - **Not checked:** sentences about what the text doesn't cover, lead-ins ending in ":", and short verdicts ("Yes.", "Generally, yes.").
+  - **Premise:** the C4 passage for each cited section, and also the cited subsection's own text with its parent lead-ins; the highest entailment score counts.
+  - **Claim clean-up before NLI:** citations and markdown removed, attribution phrases dropped ("Under the CCPA regulations, …"), and list items joined to their lead-in ("X includes: Item" → "X includes item").
+  - Sentences below the threshold are removed; if none survive, the answer becomes the decline sentence.
+  - **Threshold: 0.5, provisional.** We have no sentence-level "supported / unsupported" labels yet; the judge (Step 7) provides them, and the final threshold is set from those. Per-claim scores are saved, so changing the threshold needs no re-run: `python src/verify_nli.py --threshold X`, and `--sweep` prints a sensitivity table.
+- **Files:** `src/verify_nli.py`; reads `results/c4/`; writes `results/c5/dev_v3_run*.jsonl` and the per-claim scores `results/c5/nli_scores_dev_v3_run*.jsonl`.
+- **Results on dev (threshold 0.5):** 9% of checked claims removed (15 of ~160 per run); about half the answers lost at least one sentence; no answer was turned into a decline. Gold-subsection citation recall 0.62 → 0.61, citations to gold/related sections 88% → 89%.
+- **What we learned (important for the report):**
+  - **Most removed sentences look correct.** For dev-011 C5 removed the $100–$750 damages, the reasonable-security condition and the cure rule, all supported by § 1798.150. Common causes: (1) "…which has been adjusted for inflation" (prompt rule 5) — the passages say "as adjusted pursuant to § 1798.199.95", so NLI can't confirm "inflation"; (2) sentences that depend on the previous one ("It also includes…", "This applies to…"); (3) long multi-part sentences.
+  - **The NLI model itself is not the problem.** In a controlled test of 8 cleanly-worded true and 6 false claims from the same provisions, the base model kept 8/8 true and removed 6/6 false; the larger `DeBERTa-v3-large` model did no better (removed 5/6 false). The difficulty is checking *answer-style* sentences one at a time.
+  - Early fixes during development (subsection premises, list lead-ins, attribution clean-up) cut removals from 17% to 9%; these are general claim-normalisation steps, not threshold tuning.
+- **Still to do:** set the threshold from the judge's sentence labels (Step 7); if NLI flags are mostly wrong, report that C5 removes more supported than unsupported content and consider MiniCheck (design log Section 10) as the stronger checker.
 
 ### ⬜ Step 6.6 — C6: decline classifier
 - **Concept:** a RAG system should say "I don't know" when the documents don't contain the answer, rather than guessing. LLMs are unreliable at judging this themselves, so we train a small classifier on signals such as retrieval scores and NLI support.
