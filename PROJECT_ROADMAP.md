@@ -498,9 +498,15 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
 ### ⬜ Step 8.1 — 👤 Report
 - Results table (C0–C6 × metrics with confidence intervals), error analysis (examples of what each component fixed or broke), limitations including the compute section in the design log.
 
-### ⬜ Step 8.2 — Demo (only after Thameem confirms)
-- Streamlit app, or a **replay** demo that shows saved answers if API credit is low. See `Design_Decisions_Log.md` Section 15.
-- **Files:** `app.py` *(planned)* in the project root; reads from `results/`.
+### ✅ Step 8.2 — Demo (live Streamlit app)
+- **Concept:** a demo lets people try the real pipeline on their own questions. It isn't part of the results.
+- **Our version (2026-12-06):** `streamlit run app.py`. A question runs through retrieval, reranking and parent sections (C4), Claude Haiku 5.5 writes the answer (~$0.001), then the NLI check (C5) and decline classifier (C6) run locally.
+  - Shows the **C4 answer by default** (best on test), with C5/C6 as warnings; the sidebar can switch to the full C6 output.
+  - "Compare with the baseline (C0)" adds a side-by-side baseline answer (one more API call).
+  - Expanders show the evidence passages and each sentence's NLI score; a footer shows time, tokens and cost.
+  - Cost guards: 25 questions per session, 500-character limit, repeated questions answered from cache.
+- **Try it:** `source .venv/bin/activate && streamlit run app.py`, then open http://localhost:8501. The first question takes ~20 s while the local models load.
+- **Files:** `app.py` (project root); uses `src/generate.py`, `src/verify_nli.py`, `src/decline_classifier.py`, `results/c6/classifier.json`.
 
 ---
 

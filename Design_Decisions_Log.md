@@ -402,6 +402,8 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 
 **Budget rule (2026-12-05):** no API credit is spent on the demo until the evaluation is finished and Thameem confirms. Evaluation runs get the budget first. If credit runs low, the demo switches to **replay mode**: it shows the saved answers from `results/` for the dev/test questions (C0 vs C6 side by side) and makes no live LLM calls. Retrieval, reranking and NLI are local models, so they can still run live for free. Replay mode works the same in Streamlit or Gradio; the framework choice doesn't change token cost.
 
+**Implemented (2026-12-06): `app.py`, live mode** (Thameem confirmed the demo should run the real pipeline on new questions). Each question runs C1 retrieval → hybrid search → reranking → parent sections (C4) → Claude Haiku 5.5 (~$0.001), then the NLI check (C5) and the saved decline classifier (C6) locally. **Default view is C4**, the best condition on test (correctness 0.81); C5/C6 are shown as warnings (unconfirmed sentences, chance the text doesn't answer) rather than applied, because applying them lowered correctness. A sidebar switch shows the full C6 output, and a checkbox adds the C0 baseline side by side (one more API call). Cost guards: 25 questions per browser session, 500-character questions, answers cached per question. Tested offline with a saved answer in place of the API call.
+
 **Considered, not used:**
 - **Gradio.** Equally simple, but Streamlit is easier to lay out with evidence panels and a condition selector beside the answer.
 - **Custom web app (React/Next.js + FastAPI).** Weeks of extra work for no research value.
@@ -430,3 +432,4 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 - 2026-12-06: Human check of the judge (Step 7.2): correctness κ 0.95, response type κ 0.84, claim support κ 0.71 on 30 + 30 items. The C5 negative finding holds with human labels.
 - 2026-12-06: Test set added (80 questions, AI-assisted generation with ChatGPT, reviewed by Thameem; sources in `eval/test_question_research_map.csv`). Changes the original no-LLM plan; limitations recorded in Section 12.
 - 2026-12-06: Final test run (80 questions, frozen setup, one run). Correctness C0 0.64 → C4 0.81 (+0.17, CI [+0.06, +0.28]); C5 −0.05 and C6 −0.01 after C4; C0→C6 +0.11 [−0.02, +0.23]. Recall@5 C0 0.71 → C3 0.86. Unanswerable handled correctly 100% in every condition. C6 test path added: applies the saved dev classifier without refitting.
+- 2026-12-06: Streamlit demo built (`app.py`, live mode; C4 answer by default with C5/C6 shown as warnings; optional C0 comparison; per-session cost guard).

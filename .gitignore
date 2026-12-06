@@ -26,6 +26,8 @@ models/
 # Course submissions (kept locally, not in repo)
 P.*
 P3_*
+Final Report*
+report/
 
 # Search indexes (rebuild with: python src/indexing.py)
 data/index/
