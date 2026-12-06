@@ -34,24 +34,24 @@ plt.rcParams.update({
 
 def fig_pipeline():
     fig, ax = plt.subplots(figsize=(9, 3.4)); ax.axis("off"); ax.set_xlim(0, 100); ax.set_ylim(0, 40)
-    steps = [("C0", "Fixed 400-token\nchunks + dense\nsearch (baseline)"), ("C1", "Section-aware\nchunks with\nbreadcrumbs"),
-             ("C2", "Hybrid search:\ndense + BM25,\nRRF fusion"), ("C3", "Cross-encoder\nreranks top 30\n→ top 5"),
-             ("C4", "Parent-section\nexpansion\n(≤1,500 tokens)"), ("C5", "NLI check\nremoves unsup-\nported sentences"),
-             ("C6", "Logistic\nregression\ndecline classifier")]
+    steps = [("C0", "Fixed\n400-token\nchunks,\ndense search"), ("C1", "Section-\naware\nchunks with\nbreadcrumbs"),
+             ("C2", "Hybrid\nsearch:\ndense + BM25\n(RRF)"), ("C3", "Cross-\nencoder\nreranks\ntop 30 → 5"),
+             ("C4", "Parent-\nsection\nexpansion\n(≤1,500 tok.)"), ("C5", "NLI check\nremoves\nunsupported\nsentences"),
+             ("C6", "Logistic\nregression\ndecline\nclassifier")]
     w, gap = 12.4, 1.9
     for i, (cid, txt) in enumerate(steps):
         x = 1 + i * (w + gap)
         col = BLUE if i < 5 else ORANGE
         ax.add_patch(FancyBboxPatch((x, 9), w, 22, boxstyle="round,pad=0.3,rounding_size=1.2", fc="white", ec=col, lw=1.6))
         ax.text(x + w / 2, 27.5, cid, ha="center", va="center", fontsize=11, fontweight="bold", color=col)
-        ax.text(x + w / 2, 17.5, txt, ha="center", va="center", fontsize=7.6, color=INK, linespacing=1.3)
+        ax.text(x + w / 2, 16.5, txt, ha="center", va="center", fontsize=7.4, color=INK, linespacing=1.25)
         if i < len(steps) - 1:
             ax.annotate("", xy=(x + w + gap - 0.1, 20), xytext=(x + w + 0.3, 20),
                         arrowprops=dict(arrowstyle="-|>", color=INK2, lw=1))
-    ax.text(1 + 2.5 * (w + gap) + w / 2, 3.5, "Retrieval and context (new answer generated with Claude Haiku 5.5)",
-            ha="center", fontsize=8.5, color=BLUE)
-    ax.text(1 + 5.5 * (w + gap) + w / 2, 3.5, "Post-processing of C4 answers\n(no new generation)",
-            ha="center", fontsize=8.5, color=ORANGE, linespacing=1.2)
+    ax.text(1 + 2 * (w + gap) + w / 2, 3.5, "Retrieval and context: new answer from Claude Haiku 5.5",
+            ha="center", fontsize=8.3, color=BLUE)
+    ax.text(1 + 5.5 * (w + gap) + w / 2, 2.5, "No new generation:\nC5 edits C4’s answer, C6 edits C5’s",
+            ha="center", fontsize=7.6, color=ORANGE, linespacing=1.2)
     ax.text(50, 37.5, "Each condition adds one component to the previous one; the prompt and generator stay the same.",
             ha="center", fontsize=8.5, color=INK2)
     fig.savefig(OUT / "fig1_pipeline.png"); plt.close(fig)

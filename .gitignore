@@ -32,4 +32,4 @@ report/
 # Search indexes (rebuild with: python src/indexing.py)
 data/index/
 logs/
-Final Submission/
+Final Submission*
