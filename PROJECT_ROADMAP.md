@@ -165,10 +165,11 @@ C0 ──+ section chunks──▶ C1 ──+ BM25 + RRF──▶ C2 ──+ rer
 - **Skipped:** independent double-labelling (both people labelling the same rows). Each row has one human reviewer plus AI cross-checks; reported as a limitation.
 - **Files:** `eval/dev_questions.csv` (open in Excel or Google Sheets), `eval/QUESTION_GUIDE.md`. To check a gold label, look the id up in `data/processed/provisions.jsonl` or in the PDFs in `data/raw/`.
 
-### ⬜ Step 3.2 — Test questions (~80)
+### ✅ Step 3.2 — Test questions (80)
 - **Concept:** the **test set** is run once at the very end, with nothing tuned on it. That's what makes the final numbers honest.
-- **👤 To do:** we write these ourselves (not an LLM), about 30% unanswerable, about 25% on 2026 topics. Never edit them after seeing system outputs.
-- **Files:** `eval/test_questions.csv` *(planned)*, same columns as the dev file.
+- **Done (2026-12-06): AI-assisted generation.** Thameem drafted the questions with ChatGPT, using official FAQs (California AG, CPPA) and law-firm guidance as starting points, then reviewed all 80 rows. 56 answerable, 24 unanswerable, 20 on 2026 topics. The original plan (questions written without an LLM) was changed; see the design log, Section 12.
+- **Never edit them after seeing system outputs.**
+- **Files:** `eval/test_questions.csv` (same columns as the dev file); `eval/test_question_research_map.csv` (per question: topic, source URL, origin, targeted conditions, challenge, gold provisions).
 
 ---
 

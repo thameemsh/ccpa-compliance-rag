@@ -7,7 +7,7 @@ How we write, label and review the questions in `eval/`. The questions are the g
 | File | Purpose |
 |---|---|
 | `dev_questions.csv` | 41 **dev** questions: drafted by Claude, reviewed by Thameem and Vishal (split; see `reviewed_by`), cross-checked by ChatGPT and two independent Claude agents (2026-12-06). All rows are `reviewed`; the `[Claude …]` / `[Round …]` tags in `reviewer_note` are kept as history of what changed. Used to develop and tune the pipeline (thresholds, decline classifier). |
-| `test_questions.csv` *(to do)* | ~80 **test** questions written **by us**, not drafted by an LLM. Run once at the end. Nobody tunes anything on them. |
+| `test_questions.csv` | 80 **test** questions, AI-assisted generation (drafted with ChatGPT from official FAQs and law-firm guidance, reviewed by Thameem; sources in `test_question_research_map.csv`). Run once at the end. Nobody tunes anything on them. |
 
 ## Columns
 

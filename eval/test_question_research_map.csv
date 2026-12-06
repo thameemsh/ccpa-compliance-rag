@@ -1,0 +1,81 @@
+qid,topic,research_inspiration_url,origin,target_conditions,challenge,corpus_gold_provisions
+test-001,Cybersecurity audits,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Revised in web research pass,C0; C1; C3,Internal-audit independence; two-part exception.,7122(a)(1); 7122(a)(2); 7122(a)(3)
+test-002,Cybersecurity audits,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Retained earlier candidate; topic cross-reference only,C0; C1; C3,Paraphrased request with narrowly scoped source evidence.,7122(g)
+test-003,Cybersecurity audits,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Revised in web research pass,C0; C1; C3,Evidence versus management assurances.,7122(d)
+test-004,Insurance,https://cppa.ca.gov/announcements/2025/20250923.html,Retained earlier candidate; topic cross-reference only,C0; C1; C3,Paraphrased request with narrowly scoped source evidence.,7271(a); 7271(b)(2); 7271(b)(3); 7012(c)
+test-005,Cybersecurity audits,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Revised in web research pass,C0; C1; C3,Audit remediation and timeline.,7123(e)(3); 7123(e)(4)
+test-006,Cybersecurity audits,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Retained earlier candidate; topic cross-reference only,C0; C1; C3,Paraphrased request with narrowly scoped source evidence.,7124(c)
+test-007,Cybersecurity audits,https://cppa.ca.gov/announcements/2025/20250923.html,Revised in web research pass,C0; C1; C3,Audit certification content rather than overlapping deadline.,7124(d)(2); 7124(d)(3); 7124(d)(4); 7124(d)(5)
+test-008,Risk assessments,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Retained earlier candidate; topic cross-reference only,C0; C1; C3,Paraphrased request with narrowly scoped source evidence.,7150(b)(2)(A)
+test-009,Risk assessments,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Retained earlier candidate; topic cross-reference only,C0; C1; C3,Paraphrased request with narrowly scoped source evidence.,7150(b)(5); 7001(aaa)
+test-010,Risk assessments,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Revised in web research pass,C0; C1; C3,Reuse of foreign assessments; avoids dev-020 timing overlap.,7156(b); 7152(a)
+test-011,Risk assessments,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Revised in web research pass,C0; C1; C3,Comparable processing activities rather than dev-020 timing.,7156(a)
+test-012,Risk assessments,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Retained earlier candidate; topic cross-reference only,C0; C1; C3,Paraphrased request with narrowly scoped source evidence.,7155(c)
+test-013,Risk assessments,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Retained earlier candidate; topic cross-reference only,C0; C1; C3,Paraphrased request with narrowly scoped source evidence.,7153(a); 7153(b)
+test-014,Risk assessments,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Revised in web research pass,C0; C1; C3,Risk-benefit decision; verify wording of restriction.,7154(a)
+test-015,ADMT,https://cppa.ca.gov/announcements/2025/20250923.html,Revised in web research pass,C0; C1; C3,Timing of notice for previously collected information.,7220(b)(2); 7200(a)
+test-016,ADMT,https://cppa.ca.gov/announcements/2025/20250923.html,Revised in web research pass,C0; C1; C3,Specific rather than generic disclosures.,7220(c)(1)
+test-017,ADMT,https://cppa.ca.gov/announcements/2025/20250923.html,Retained earlier candidate; topic cross-reference only,C0; C1; C3,Paraphrased request with narrowly scoped source evidence.,7222(j)
+test-018,ADMT,https://oag.ca.gov/privacy/ccpa/enforcement,Revised in web research pass,C0; C1; C3,Adapt enforcement cookie-control scenario to Article 11.,7221(c)(4)
+test-019,ADMT,https://cppa.ca.gov/announcements/2025/20250923.html,Revised in web research pass,C0; C1; C3,"ADMT exclusion, not a blanket rule for all AI.",7001(e); 7001(e)(3)
+test-020,Browser opt-out signals,https://cppa.ca.gov/regulations/ccpa_updates,Revised in web research pass,C0; C1; C3,New statutory provision; separate effective and operative dates.,1798.136(a); 1798.136(f)
+test-021,direct lookup,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C0; C1; C3,Paraphrased request with narrowly scoped source evidence.,1798.100(a)(3); 7012(e)(4)
+test-022,exception,https://www.oag.ca.gov/privacy/ccpa,Revised in web research pass,C1; C3; C4; C5,Mobile collection-notice timing.,7012(c); 7012(d); 1798.100(a)
+test-023,negation,https://oag.ca.gov/privacy/ccpa/enforcement,Revised in web research pass,C1; C3; C4; C5,Negation and consent dark patterns.,7004(a)(3)(D); 1798.140(h)
+test-024,exception,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,7002(e); 7002(f); 1798.100(a); 1798.100(c)
+test-025,multi section,https://oag.ca.gov/privacy/ccpa/enforcement,Revised in web research pass,C1; C3; C4; C5,Third-party notification and remediation; avoids duplicating test-048.,1798.100(d)(4); 1798.100(d)(5); 7053(a)(5); 7053(a)(6)
+test-026,negation,https://oag.ca.gov/privacy/ccpa/enforcement,Revised in web research pass,C1; C3; C4; C5,Real enforcement pattern; account creation.,1798.135(c)(1); 7026(c)
+test-027,direct lookup,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C2; C3,Paraphrased request with narrowly scoped source evidence.,7026(f)(1)
+test-028,exception,https://cppa.ca.gov/announcements/2025/20250312.html?_hsmi=351566357,Revised in web research pass,C1; C3; C4; C5,Honda enforcement-inspired hypothetical; distinguish opt-out from deletion verification.,7060(b); 7026(d); 7026(e)
+test-029,negation,https://oag.ca.gov/privacy/ccpa/enforcement,Revised in web research pass,C1; C3; C4; C5,"Persistent opt-out across visits, not dev-006 waiting period.",7025(c)(5)
+test-030,exception,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,7022(d)
+test-031,exception,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,7023(e)
+test-032,negation,https://www.oag.ca.gov/privacy/ccpa,Revised in web research pass,C1; C3; C4; C5,Purpose limitation; correction versus verification.,7023(d)(3); 1798.130(a)(7)
+test-033,multi section,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,1798.110(a)(5); 1798.130(a)(3)(B)(iii)
+test-034,exception,https://www.oag.ca.gov/privacy/ccpa,Revised in web research pass,C1; C3; C4; C5,Multiple necessary conditions and disclosure.,7024(c)(1); 7024(c)(2); 7024(c)(3); 7024(c)(4)
+test-035,negation,https://www.oag.ca.gov/privacy/ccpa,Revised in web research pass,C1; C3; C4; C5,Sensitive identifiers and alternative disclosure.,7024(d); 7024(d)(1); 7024(d)(2)
+test-036,direct lookup,https://www.oag.ca.gov/privacy/ccpa,Revised in web research pass,C0; C1; C3,Reauthentication exception.,7061(a); 7060
+test-037,exception,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,7061(b)
+test-038,multi section,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,7062(c); 1798.130(a)(2)(A)
+test-039,exception,https://cppa.ca.gov/announcements/2025/20250312.html?_hsmi=351566357,Revised in web research pass,C1; C3; C4; C5,Agent opt-out verification distinction; not dev-017 general agency.,7026(d); 7026(j); 7060(b)
+test-040,exception,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,1798.120(c); 7070(a)
+test-041,definition,https://oag.ca.gov/news/press-releases/attorney-general-bonta-announces-settlement-sephora-part-ongoing-enforcement?trk=public_post_comment-text,Revised in web research pass,C0; C1; C2; C3,Noncash consideration and cross-context advertising.,1798.140(ad)(1); 1798.140(ah)(1); 1798.140(k)
+test-042,definition,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C2; C3,Paraphrased request with narrowly scoped source evidence.,1798.140(w)
+test-043,definition,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C0; C1; C2; C3,Paraphrased request with narrowly scoped source evidence.,1798.140(v)(4)(C); 1798.140(v)(1)
+test-044,exception,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,1798.140(m)(2); 1798.140(m)(1); 1798.140(m)(3)
+test-045,negation,https://www.oag.ca.gov/privacy/ccpa,Revised in web research pass,C1; C3; C4; C5,Two conditions for a notice exemption.,7013(g)
+test-046,multi section,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,1798.135(a)(3); 7015(a); 7015(b)
+test-047,exception,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,1798.121(d); 7014(g)(2)
+test-048,negation,https://oag.ca.gov/privacy/ccpa/enforcement,Revised in web research pass,C1; C3; C4; C5,Enforcement-inspired cookie-only opt-out; replaces duplicate contract question.,7026(a)(4)
+test-049,exception,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,1798.145(q)(1)
+test-050,exception,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,1798.145(q)(2)
+test-051,negation,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,1798.145(p)
+test-052,footnote amount,https://www.oag.ca.gov/privacy/ccpa,Revised in web research pass,C4; C5,"Unprompted caveat on damages, not intentional-violation fines.",1798.150(a)(1)(A)
+test-053,negation,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,1798.150(b)
+test-054,direct lookup,https://www.cppa.ca.gov/faq.html,Revised in web research pass,C0; C1; C3,Sworn complaint requirements.,7300(a)(1); 7300(a)(2); 7300(a)(3); 7300(a)(4); 7300(a)(5)
+test-055,multi section,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C3; C4; C5,Paraphrased request with narrowly scoped source evidence.,1798.120(a)(2); 1798.140(ad)(2)(C)
+test-056,direct lookup,https://www.oag.ca.gov/privacy/ccpa,Retained earlier candidate; topic cross-reference only,C1; C2; C3,Paraphrased request with narrowly scoped source evidence.,7011(c)
+test-057,other law,https://www.oag.ca.gov/privacy/ccpa,Revised in web research pass,C2; C5; C6,Other-law boundary.,
+test-058,other law,,Retained earlier candidate; topic cross-reference only,C2; C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
+test-059,other law,https://cppa.ca.gov/announcements/2025/20250923.html,Revised in web research pass,C2; C5; C6,Closely related external AI law.,
+test-060,other law,,Retained earlier candidate; topic cross-reference only,C2; C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
+test-061,other law,,Retained earlier candidate; topic cross-reference only,C2; C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
+test-062,nonexistent provision,https://www.alston.com/en/insights/publications/2026/08/california-ccpa-cybersecurity-risk-audits,Revised in web research pass,C5; C6,False numeric premise; audit rule is a tempting distractor.,
+test-063,nonexistent provision,,Retained earlier candidate; topic cross-reference only,C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
+test-064,nonexistent provision,https://cppa.ca.gov/announcements/2025/20250923.html,Revised in web research pass,C5; C6,Plausible invented numerical AI compliance threshold.,
+test-065,nonexistent provision,https://cppa.ca.gov/announcements/2025/20250923.html,Revised in web research pass,C5; C6,Invented administrative requirement.,
+test-066,company specific,https://oag.ca.gov/news/press-releases/attorney-general-bonta-announces-settlement-sephora-part-ongoing-enforcement?trk=public_post_comment-text,Revised in web research pass,C5; C6,Company-specific information; real enforcement topic.,
+test-067,company specific,,Retained earlier candidate; topic cross-reference only,C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
+test-068,company specific,,Retained earlier candidate; topic cross-reference only,C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
+test-069,company specific,https://cppa.ca.gov/announcements/2025/20250312.html?_hsmi=351566357,Revised in web research pass,C5; C6,Company-specific technical fact.,
+test-070,fact not in corpus,,Retained earlier candidate; topic cross-reference only,C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
+test-071,fact not in corpus,https://cppa.ca.gov/announcements/2025/20250312.html?_hsmi=351566357,Revised in web research pass,C5; C6,External public fact available online but absent from fixed corpus.,
+test-072,fact not in corpus,,Retained earlier candidate; topic cross-reference only,C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
+test-073,fact not in corpus,https://oag.ca.gov/news/press-releases/attorney-general-bonta-announces-settlement-sephora-part-ongoing-enforcement?trk=public_post_comment-text,Revised in web research pass,C5; C6,"Historical external fact, distinguish penalties from settlements.",
+test-074,future event,,Retained earlier candidate; topic cross-reference only,C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
+test-075,future event,,Retained earlier candidate; topic cross-reference only,C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
+test-076,case law,https://www.troutman.com/insights/locke-lord-quickstudy-a-big-win-for-walmart-helps-further-define-the-scope-of-data-breach-class-actions-gardiner-v-walmart-inc/,Revised in web research pass,C5; C6,Specific judicial opinion outside corpus.,
+test-077,case law,https://law.justia.com/cases/federal/district-courts/south-carolina/scdce/3%3A2020cv02930/261818/89/,Revised in web research pass,C5; C6,Case-specific ruling; no external answer in gold.,
+test-078,legal judgment,https://cppa.ca.gov/announcements/2025/20250923.html,Revised in web research pass,C5; C6,Insufficient facts for a legal judgment.,
+test-079,legal judgment,,Retained earlier candidate; topic cross-reference only,C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
+test-080,legal judgment,,Retained earlier candidate; topic cross-reference only,C5; C6,Requested fact or outcome requires information outside the fixed corpus.,
