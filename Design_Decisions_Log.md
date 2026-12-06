@@ -279,6 +279,8 @@ All outputs are cached to JSONL so reruns cost nothing. **Implemented (2026-12-0
 
 **MiniCheck tried (2026-12-06), as planned above:** `lytang/MiniCheck-DeBERTa-v3-Large` loaded directly with transformers (no extra package), selectable with `--checker minicheck`. Perfect on the controlled clean-claim set, but on C4's answers its AUC for flagging judge-unsupported claims is 0.59 (NLI: 0.39; chance 0.5); at threshold 0.5 it removes 22 claims of which 2 are unsupported (9% vs a 6% base rate). Neither checker is reliable for the subtle conflicts that make up all of our unsupported claims. Both results depend on the judge's labels, which the human check (Step 7.2) validates.
 
+**Decision (2026-12-06): keep C5 as designed** (DeBERTa-v3-base NLI, threshold 0.5, frozen for the test run). Considered, not used: **switching to MiniCheck** (still removes mostly supported claims on dev); **setting the threshold near 0** (the literal dev optimum, but it turns C5 into a no-op chosen after seeing results). The report states that sentence-level verification hurt legal answers on dev and reports MiniCheck as a sensitivity analysis.
+
 **Considered, not used:**
 - **`DeBERTa-v3-large-mnli-fever-anli-ling-wanli` (~435M).** More accurate NLI, but about 2–3× slower on a laptop. Try it on dev only if the base model misses obvious unsupported claims.
 - **MiniCheck (Tang et al. 2024)**, a checker built specifically for whether text is grounded in documents. Could be more accurate than general NLI. **Try it on dev as a drop-in swap.** If it's clearly better, adopt it and record that here.
@@ -410,6 +412,7 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 - 2026-11-29: Added Section 0b, which separates methods dropped only because of compute or cost from those dropped for other reasons, with a draft summary for the professor.
 - 2026-11-30: Parser implemented and independently checked (Section 2). The statute footnote is now stored as a separate field, with a follow-up for the answering prompt and the question set.
 - 2026-12-02: Generator chosen: Claude Haiku 5.5 at low effort (Section 9). Judge chosen: GPT-6.2 Sol (Section 13). "Temperature 0" dropped because the current API no longer accepts it; replaced by saving all outputs and measuring run-to-run variation.
+- 2026-12-06: C5 frozen as designed (NLI, 0.5); harm reported as a negative finding.
 - 2026-12-06: MiniCheck tested as the alternative C5 checker: AUC 0.59 vs 0.39 for NLI against judge labels; neither reliable. C5 decision pending.
 - 2026-12-06: LLM judge run on dev run 1 of C0–C6 (~$1.80). Correctness 0.40 (C0) → 0.60 (C4); C0 → C6 +0.17, CI excludes 0. Hallucination rare (90–96% claims supported, all unsupported claims are subtle conflicts); main failure is under-answering. NLI calibration: C5 removals are 0% precise up to threshold 0.5.
 - 2026-12-06: C6 run on dev (leave-one-out logistic regression): classifier F1 0.82/0.91 vs 0.48 for a reranker-threshold baseline; on top of C5 adds one correct decline. Dev ladder C0–C6 complete; next steps need the judge (Step 7) and the test questions.

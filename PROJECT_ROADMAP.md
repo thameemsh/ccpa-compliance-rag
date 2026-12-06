@@ -362,7 +362,7 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
   - With whole sections, the model cites the specific subsections (exceptions, conditions) that a single chunk left out.
   - Cost: ~2.6× the input tokens of C3; still well under $0.04 per 41 answers.
 
-### 🔶 Step 6.5 — C5: NLI verification (run; threshold provisional)
+### ✅ Step 6.5 — C5: NLI verification (frozen as designed)
 - **Concept:** an NLI (natural language inference) model reads a premise and a claim and says whether the premise **entails** the claim. We check every answer sentence against the passage it cites and remove sentences that aren't supported. This targets hallucination.
 - **Done (2026-12-06):** `src/verify_nli.py` checks every factual sentence of C4's saved answers with `DeBERTa-v3-base-mnli-fever-anli` (local, ~5 min for both runs; no LLM calls).
   - **Not checked:** sentences about what the text doesn't cover, lead-ins ending in ":", and short verdicts ("Yes.", "Generally, yes.").
@@ -385,7 +385,7 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
   | MiniCheck, DeBERTa-v3-large | 0.59 | removes 22 claims, 2 unsupported (9%; base rate 6%) |
 
   Neither checker reliably separates the few unsupported claims (10 of 169, all subtle conflicts) from supported ones. Caveats: only 10 unsupported claims, and the labels come from the judge, which Step 7.2 checks against a human.
-- **Decision pending** on how C5 enters the final ladder (see design log Section 10).
+- **Decision (2026-12-06): C5 is frozen as designed** (DeBERTa-v3-base NLI, threshold 0.5) and will run unchanged on the test set. The report presents its harm as a negative finding, with MiniCheck as a sensitivity check showing that even a dedicated grounding checker doesn't help on these answers. Changing or disabling C5 after seeing dev results would bend the pre-planned ladder.
 
 ### ✅ Step 6.6 — C6: decline classifier
 - **Concept:** a RAG system should say "I don't know" when the documents don't contain the answer, rather than guessing. LLMs are unreliable at judging this themselves, so we train a small classifier on signals such as retrieval scores and NLI support.
