@@ -384,7 +384,7 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
   | NLI, DeBERTa-v3-base | 0.39 | removes 15 claims, 0 unsupported |
   | MiniCheck, DeBERTa-v3-large | 0.59 | removes 22 claims, 2 unsupported (9%; base rate 6%) |
 
-  Neither checker reliably separates the few unsupported claims (10 of 169, all subtle conflicts) from supported ones. Caveats: only 10 unsupported claims, and the labels come from the judge, which Step 7.2 checks against a human.
+  Neither checker reliably separates the few unsupported claims (10 of 169, all subtle conflicts) from supported ones. Caveats: only 10 unsupported claims, and the labels come from the judge. Step 7.2 confirmed the finding with human labels (NLI AUC 0.56, MiniCheck 0.68 on 30 hand-labelled claims).
 - **Decision (2026-12-06): C5 is frozen as designed** (DeBERTa-v3-base NLI, threshold 0.5) and will run unchanged on the test set. The report presents its harm as a negative finding, with MiniCheck as a sensitivity check showing that even a dedicated grounding checker doesn't help on these answers. Changing or disabling C5 after seeing dev results would bend the pre-planned ladder.
 
 ### ✅ Step 6.6 — C6: decline classifier
@@ -429,15 +429,27 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
   - **Hallucination is rare:** 90–96% of claims are supported in every condition, and every unsupported claim is a *subtle conflict* (a detail or condition distorted), none invented outright.
   - **The main failure is under-answering, not wrong answering.** All 12 unanswerable questions are handled correctly in every condition (partial declines count as correct, as the guide intends), but many answerable questions are partly declined because the right passages weren't retrieved (C0: 52%; C4: 24%).
   - C6 = C5 on run 1: the classifier changed no run-1 answer.
-- **Before trusting these numbers:** Step 7.2 (hand-score ~30 answers to check the judge).
+- **Checked against a human in Step 7.2:** correctness κ 0.95, so these numbers can be trusted.
 
-### ⬜ Step 7.2 — 👤 Human check of the judge
+### ✅ Step 7.2 — 👤 Human check of the judge
 - **Concept:** **Cohen's κ** measures agreement between two graders beyond chance. If the judge agrees with us well (κ around 0.6 or higher), we can trust it on the rest.
 - **Sheets ready (2026-12-06):** `eval/human_check/` (made by `eval/make_human_check.py`, seed 453):
   - `answers_to_grade.csv`: 30 answers (5 from each of C0–C5; 24 answerable, 6 unanswerable). Fill in `your_correctness` (correct / partial / incorrect) and `your_response_type` (full_answer / partial_decline / decline).
   - `claims_to_label.csv`: 30 claims from C4's answers (the judge's 10 'unsupported' plus 20 random 'supported', shuffled), each with the law text it cites. Fill in `your_label` (supported / unsupported). This checks the labels the C5 conclusion rests on.
   - `key.json`: the judge's verdicts. **Don't open it until both sheets are done.**
-- **👤 To do:** Thameem fills in both sheets (about 1–1.5 hours), using the same definitions as the judge (`eval/judge.py`, `INSTRUCTIONS`). Then `python eval/human_agreement.py` reports agreement and Cohen's κ.
+- **Done (2026-12-06):** Thameem filled in both sheets blind, using the judge's definitions. `python eval/human_agreement.py`:
+
+  | What was compared | Items | Agreement | Cohen's κ |
+  |---|---|---|---|
+  | Correctness (correct / partial / incorrect) | 30 answers | 97% | **0.95** (linear weighted 0.96) |
+  | Response type (full / partial decline / decline) | 30 answers | 90% | **0.84** |
+  | Claim support (supported / unsupported) | 30 claims | 87% | **0.71** |
+
+  - **Correctness:** one disagreement (A24, C4 dev-027: human partial, judge correct; the answer overgeneralises §7062(g)).
+  - **Response type:** all 3 disagreements are the same pattern: answers that answer most of the question but explicitly decline one part. Human called them partial declines, judge full answers. Correctness agreed on all three, so it doesn't change scores; the judge's partial-decline counts are, if anything, slightly low.
+  - **Claims:** the human agreed with 9 of the judge's 10 'unsupported' claims. Three of the four disagreements are uncited claims the human marked unsupported because no cited text backs them, though the corpus does (S08, S13) or partly does (S04); the judge checks against all passages, not just the cited one. So the human rubric is slightly stricter on citations, not in conflict with the judge.
+  - **C5 conclusion holds with human labels:** on these 30 claims, AUC for flagging human-unsupported claims is NLI 0.56, MiniCheck 0.68 (judge labels: 0.34 / 0.54). NLI at 0.5 removes 3 of them, of which 1 is human-unsupported (the uncited S08). The subtle conflicts (S10, S12, S15, S17, S20, S21) all pass NLI with entailment ≥ 0.94.
+  - Small sample (30 + 30, claims enriched for unsupported ones), so κ has wide uncertainty; report it as such.
 - **Files:** `eval/make_human_check.py`, `eval/human_check/*`, `eval/human_agreement.py`.
 
 ### ⬜ Step 7.3 — Other metrics
