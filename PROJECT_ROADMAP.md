@@ -433,8 +433,12 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
 
 ### ⬜ Step 7.2 — 👤 Human check of the judge
 - **Concept:** **Cohen's κ** measures agreement between two graders beyond chance. If the judge agrees with us well (κ around 0.6 or higher), we can trust it on the rest.
-- **👤 To do:** Thameem hand-scores about 30 answers; Cohen's κ is computed between the judge and these human grades.
-- **Files:** `eval/human_scores.csv` *(planned)*: one row per answer with the human grade and the judge's grade.
+- **Sheets ready (2026-12-06):** `eval/human_check/` (made by `eval/make_human_check.py`, seed 453):
+  - `answers_to_grade.csv`: 30 answers (5 from each of C0–C5; 24 answerable, 6 unanswerable). Fill in `your_correctness` (correct / partial / incorrect) and `your_response_type` (full_answer / partial_decline / decline).
+  - `claims_to_label.csv`: 30 claims from C4's answers (the judge's 10 'unsupported' plus 20 random 'supported', shuffled), each with the law text it cites. Fill in `your_label` (supported / unsupported). This checks the labels the C5 conclusion rests on.
+  - `key.json`: the judge's verdicts. **Don't open it until both sheets are done.**
+- **👤 To do:** Thameem fills in both sheets (about 1–1.5 hours), using the same definitions as the judge (`eval/judge.py`, `INSTRUCTIONS`). Then `python eval/human_agreement.py` reports agreement and Cohen's κ.
+- **Files:** `eval/make_human_check.py`, `eval/human_check/*`, `eval/human_agreement.py`.
 
 ### ⬜ Step 7.3 — Other metrics
 - **Unsupported claims** per answer (RAGTruth categories), **citation precision** (do the cited sections actually support the sentence?), **decline precision/recall** (on unanswerable questions), and **wrong declines** (on answerable ones).
