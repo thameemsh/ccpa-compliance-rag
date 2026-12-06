@@ -1,0 +1,41 @@
+{
+  "run1": {
+    "classifier": {
+      "declined_unanswerable": "9/12",
+      "wrongly_declined_answerable": "1/29",
+      "precision": 0.9,
+      "recall": 0.75,
+      "f1": 0.82
+    },
+    "rerank_threshold_baseline": {
+      "declined_unanswerable": "8/12",
+      "wrongly_declined_answerable": "13/29",
+      "precision": 0.38,
+      "recall": 0.67,
+      "f1": 0.48
+    },
+    "C_chosen": {
+      "0.01": 41
+    }
+  },
+  "run2": {
+    "classifier": {
+      "declined_unanswerable": "10/12",
+      "wrongly_declined_answerable": "0/29",
+      "precision": 1.0,
+      "recall": 0.83,
+      "f1": 0.91
+    },
+    "rerank_threshold_baseline": {
+      "declined_unanswerable": "8/12",
+      "wrongly_declined_answerable": "13/29",
+      "precision": 0.38,
+      "recall": 0.67,
+      "f1": 0.48
+    },
+    "C_chosen": {
+      "0.01": 37,
+      "0.1": 4
+    }
+  }
+}

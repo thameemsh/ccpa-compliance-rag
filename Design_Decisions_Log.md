@@ -293,6 +293,8 @@ All outputs are cached to JSONL so reruns cost nothing. **Implemented (2026-12-0
 
 Train on dev only, using leave-one-out or 5-fold cross-validation to pick the regularization strength and decision threshold. Report the coefficients to show which signals predict missing evidence.
 
+**Implemented (2026-12-06):** `src/decline_classifier.py`. Leave-one-out predictions on dev; C chosen by 5-fold CV inside each training fold from {0.01, 0.1, 1, 10} (F1, class-balanced weights); decision threshold fixed at 0.5 rather than tuned (too few unanswerable questions to tune it as well). C6 only adds declines on top of C5. Final model trained on all dev questions saved to `results/c6/classifier.json` for the test run. **Dev result:** classifier F1 0.82 / 0.91 (runs 1/2) vs 0.48 for the single reranker-threshold baseline; on top of C5 it added one correct decline and no wrong ones. Strongest signals: the LLM's own "not covered" statement and NLI support; C = 0.01 chosen almost every fold, so coefficients are small. **The extra ~40 classifier-training questions were not created**; this is a limitation.
+
 **Data fix:** 40 dev questions contain only ~12 unanswerable ones, which is too few. Add **~40 LLM-drafted, human-checked dev-only questions** (half unanswerable) for classifier training. They must never touch the test set.
 
 **Considered, not used:**
@@ -403,6 +405,7 @@ Train on dev only, using leave-one-out or 5-fold cross-validation to pick the re
 - 2026-11-29: Added Section 0b, which separates methods dropped only because of compute or cost from those dropped for other reasons, with a draft summary for the professor.
 - 2026-11-30: Parser implemented and independently checked (Section 2). The statute footnote is now stored as a separate field, with a follow-up for the answering prompt and the question set.
 - 2026-12-02: Generator chosen: Claude Haiku 5.5 at low effort (Section 9). Judge chosen: GPT-6.2 Sol (Section 13). "Temperature 0" dropped because the current API no longer accepts it; replaced by saving all outputs and measuring run-to-run variation.
+- 2026-12-06: C6 run on dev (leave-one-out logistic regression): classifier F1 0.82/0.91 vs 0.48 for a reranker-threshold baseline; on top of C5 adds one correct decline. Dev ladder C0–C6 complete; next steps need the judge (Step 7) and the test questions.
 - 2026-12-06: C5 run on dev (NLI over C4 answers, provisional threshold 0.5): 9% of claims removed, mostly correct ones on inspection; threshold to be set from judge labels. Base vs large NLI compared on a controlled set (base is fine on clean claims).
 - 2026-12-06: C4 run on dev: parent-section expansion raises gold-subsection citation recall 0.51 → 0.62 (C0 0.31) at ~2.6× input tokens. Added this completeness proxy to `eval/compare_conditions.py` until the judge exists.
 - 2026-12-06: C3 run on dev: reranking C2's 30 candidates gives Recall@5 0.68 (C0 0.53; first CI excluding 0 vs C0), wrong declines 0–1/29.

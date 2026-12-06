@@ -378,10 +378,23 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
   - Early fixes during development (subsection premises, list lead-ins, attribution clean-up) cut removals from 17% to 9%; these are general claim-normalisation steps, not threshold tuning.
 - **Still to do:** set the threshold from the judge's sentence labels (Step 7); if NLI flags are mostly wrong, report that C5 removes more supported than unsupported content and consider MiniCheck (design log Section 10) as the stronger checker.
 
-### ⬜ Step 6.6 — C6: decline classifier
+### ✅ Step 6.6 — C6: decline classifier
 - **Concept:** a RAG system should say "I don't know" when the documents don't contain the answer, rather than guessing. LLMs are unreliable at judging this themselves, so we train a small classifier on signals such as retrieval scores and NLI support.
-- **To do:** logistic regression on dev features, with cross-validation.
-- **Files:** code `src/decline_classifier.py` *(planned)*; reads `results/c5/`; writes `results/c6/` and the trained model to `results/c6/classifier.json` *(planned)*.
+- **Done (2026-12-06):** `src/decline_classifier.py`. Nine features per question (reranker top score, top-1/top-2 gap and top-5 mean; top BM25 and dense scores; share of claims passing NLI and mean entailment; whether the LLM said the text doesn't cover it; share of question key terms found in the passages). L2 logistic regression on standardised features; regularisation chosen inside each training fold. **Every dev prediction comes from a model that never saw that question (leave-one-out).** C6 = C5's answer, replaced by the decline sentence when P(unanswerable) > 0.5. No LLM calls.
+- **Files:** `src/decline_classifier.py`; reads `results/c4/` and `results/c5/`; writes `results/c6/dev_v3_run*.jsonl`, `results/c6/summary_dev.json`, and the final model trained on all 41 dev questions, `results/c6/classifier.json` (used for the test run).
+- **Results on dev (leave-one-out):**
+
+  | | Classifier alone, run 1 / run 2 | Sanity baseline: one threshold on the top reranker score |
+  |---|---|---|
+  | Unanswerable declined | 9/12 / 10/12 | 8/12 |
+  | Answerable wrongly declined | 1/29 / 0/29 | 13/29 |
+  | Decline F1 | 0.82 / 0.91 | 0.48 |
+
+  - **C6 vs C5:** one extra correct decline (dev-037, run 2) and no new wrong declines. Small, because the LLM already declines most unanswerable questions itself.
+  - The remaining "answered" unanswerable questions (dev-037, 039, 040) are **partial declines** ("The provided text does not… It does describe…"), with P(unanswerable) just under 0.5 (0.40–0.50). Under the guide they are arguably correct; the judge will decide (Step 7).
+  - Strongest signals: the LLM's own "not covered" statement (+) and NLI support (−). Retrieval scores are weak on their own: the reranker-threshold baseline wrongly declines 13 of 29 answerable questions.
+  - The strongest regularisation was chosen almost every time, so the coefficients are small: with 41 questions (12 unanswerable) there is little to learn from.
+- **Limitation:** the ~40 extra dev-only questions for classifier training (design log Section 11) were not created; with more unanswerable examples the classifier could rely less on the LLM's own statement.
 
 ---
 
