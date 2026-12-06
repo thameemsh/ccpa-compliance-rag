@@ -38,7 +38,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import generate as g  # noqa: E402
 
-NLI_MODEL = "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli"
+CHECKERS = {  # name -> (Hugging Face model, label that means "supported")
+    "nli": ("MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli", "entailment"),
+    "minicheck": ("lytang/MiniCheck-DeBERTa-v3-Large", "1"),  # Tang et al. 2024, EMNLP
+}
+CHECKER = "nli"  # set from --checker
+NLI_MODEL = CHECKERS[CHECKER][0]
 THRESHOLD = 0.5   # PROVISIONAL: final value to be set from the judge's sentence labels (Step 7)
 WINDOW, STRIDE = 400, 300
 
@@ -132,13 +137,15 @@ _nli: dict = {}
 
 
 def nli_model():
-    if not _nli:
+    if _nli.get("name") != CHECKER:
         import torch
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
         device = "mps" if torch.backends.mps.is_available() else ("cuda" if torch.cuda.is_available() else "cpu")
-        tok = AutoTokenizer.from_pretrained(NLI_MODEL)
-        model = AutoModelForSequenceClassification.from_pretrained(NLI_MODEL).to(device).eval()
-        ent = [i for i, l in model.config.id2label.items() if l.lower().startswith("entail")][0]
+        name, supported = CHECKERS[CHECKER]
+        tok = AutoTokenizer.from_pretrained(name)
+        model = AutoModelForSequenceClassification.from_pretrained(name).to(device).eval()
+        ent = [i for i, l in model.config.id2label.items() if l.lower().startswith(supported)][0]
+        _nli["name"] = CHECKER
         _nli.update(tok=tok, model=model, device=device, ent=ent, torch=torch)
     return _nli
 
@@ -236,11 +243,15 @@ def main():
     ap.add_argument("--split", default="dev"); ap.add_argument("--prompt", default=g.PROMPT_VERSION)
     ap.add_argument("--threshold", type=float, default=THRESHOLD)
     ap.add_argument("--sweep", action="store_true", help="threshold sensitivity table from saved scores")
+    ap.add_argument("--checker", default="nli", choices=sorted(CHECKERS), help="which support model to use")
     args = ap.parse_args()
+    global CHECKER, NLI_MODEL
+    CHECKER, NLI_MODEL = args.checker, CHECKERS[args.checker][0]
+    prefix = "nli_scores" if CHECKER == "nli" else f"{CHECKER}_scores"
     out_dir = ROOT / "results" / "c5"; out_dir.mkdir(parents=True, exist_ok=True)
 
     for f in run_files(args.split, args.prompt):
-        score_path = out_dir / f"nli_scores_{f.name}"
+        score_path = out_dir / f"{prefix}_{f.name}"
         recs = [json.loads(l) for l in open(f, encoding="utf-8") if l.strip()]
         if score_path.exists():
             scores = {json.loads(l)["qid"]: json.loads(l)["units"] for l in open(score_path, encoding="utf-8")}
@@ -268,12 +279,12 @@ def main():
         print(f"wrote {(out_dir / f.name).relative_to(ROOT)} (threshold {args.threshold})")
 
     if args.sweep:
-        sweep(args.split, args.prompt)
+        sweep(args.split, args.prompt, prefix)
 
 
-def sweep(split: str, prompt: str):
+def sweep(split: str, prompt: str, prefix: str = "nli_scores"):
     Q = {r["qid"]: r for r in csv.DictReader(open(g.QUESTION_FILES[split], encoding="utf-8"))}
-    files = [ROOT / "results" / "c5" / f"nli_scores_{f.name}" for f in run_files(split, prompt)]
+    files = [ROOT / "results" / "c5" / f"{prefix}_{f.name}" for f in run_files(split, prompt)]
     data = [{json.loads(l)["qid"]: json.loads(l)["units"] for l in open(p, encoding="utf-8")} for p in files]
     print(f"\nThreshold sensitivity ({split}, {len(data)} runs; claims = checked sentences)")
     print(f"{'thr':>5} {'claims removed':>15} {'answerable→decline':>19} {'unanswerable→decline (new)':>27}")

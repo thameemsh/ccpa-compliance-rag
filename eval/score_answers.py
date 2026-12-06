@@ -79,7 +79,7 @@ def compare(a: dict, b: dict, key: str, subset) -> tuple[float, float, float]:
     return sum(d) / len(d), lo, hi
 
 
-def calibrate_nli(split: str, prompt: str, run: int):
+def calibrate_nli(split: str, prompt: str, run: int, prefix: str = "nli_scores"):
     """Join C4's judged claims with C5's NLI scores and show, per threshold, how many
     removed claims the judge called unsupported (precision) and how many unsupported
     claims get removed (recall)."""
@@ -87,13 +87,13 @@ def calibrate_nli(split: str, prompt: str, run: int):
     import verify_nli as v
     judged = load("c4", split, prompt, run)
     scores = {json.loads(l)["qid"]: json.loads(l)["units"]
-              for l in open(ROOT / "results" / "c5" / f"nli_scores_{split}_{prompt}_run{run}.jsonl", encoding="utf-8")}
+              for l in open(ROOT / "results" / "c5" / f"{prefix}_{split}_{prompt}_run{run}.jsonl", encoding="utf-8")}
     pairs = []
     for qid, j in judged.items():
         ent = {u["text"]: u["entail"] for u in scores.get(qid, []) if u["checked"] and v.is_claim(u["text"])}
         pairs += [(ent[c["text"]], c["label"] == "unsupported") for c in j["claims"] if c["text"] in ent]
     n_un = sum(u for _, u in pairs)
-    print(f"\nNLI calibration on C4 answers ({split}, run {run}): {len(pairs)} claims, "
+    print(f"\n{prefix.split('_')[0]} calibration on C4 answers ({split}, run {run}): {len(pairs)} claims, "
           f"{n_un} judged unsupported ({n_un / len(pairs):.0%})")
     print(f"{'threshold':>9} {'removed':>8} {'of which unsupported (precision)':>33} {'unsupported removed (recall)':>29}")
     for t in (0.01, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9):
@@ -107,9 +107,10 @@ def main():
     ap.add_argument("--split", default="dev"); ap.add_argument("--prompt", default="v3")
     ap.add_argument("--run", type=int, default=1)
     ap.add_argument("--calibrate-nli", action="store_true")
+    ap.add_argument("--checker", default="nli", help="nli or minicheck (which saved scores to calibrate)")
     args = ap.parse_args()
     if args.calibrate_nli:
-        calibrate_nli(args.split, args.prompt, args.run); return
+        calibrate_nli(args.split, args.prompt, args.run, "nli_scores" if args.checker == "nli" else f"{args.checker}_scores"); return
 
     data = {c: load(c, args.split, args.prompt, args.run) for c in ORDER}
     data = {c: d for c, d in data.items() if d}

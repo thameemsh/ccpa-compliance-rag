@@ -376,7 +376,16 @@ Each list's #1 was missing from the other list's top 30, so each scored only 1/6
   - **Most removed sentences look correct.** For dev-011 C5 removed the $100–$750 damages, the reasonable-security condition and the cure rule, all supported by § 1798.150. Common causes: (1) "…which has been adjusted for inflation" (prompt rule 5) — the passages say "as adjusted pursuant to § 1798.199.95", so NLI can't confirm "inflation"; (2) sentences that depend on the previous one ("It also includes…", "This applies to…"); (3) long multi-part sentences.
   - **The NLI model itself is not the problem.** In a controlled test of 8 cleanly-worded true and 6 false claims from the same provisions, the base model kept 8/8 true and removed 6/6 false; the larger `DeBERTa-v3-large` model did no better (removed 5/6 false). The difficulty is checking *answer-style* sentences one at a time.
   - Early fixes during development (subsection premises, list lead-ins, attribution clean-up) cut removals from 17% to 9%; these are general claim-normalisation steps, not threshold tuning.
-- **Judge calibration (2026-12-06, `python eval/score_answers.py --calibrate-nli`):** of 169 claims in C4's run-1 answers, the judge marked 10 unsupported (6%). At every NLI threshold up to 0.5, **none** of the claims NLI would remove are ones the judge marked unsupported (0% precision); at 0.7–0.9 only 11–13% are. So on dev, NLI filtering removes supported content at every threshold, and C5 lowers correctness (0.60 → 0.57; 38% → 31% fully correct). **Decision pending** on how C5 enters the final ladder (see design log Section 10).
+- **Judge calibration (2026-12-06, `python eval/score_answers.py --calibrate-nli`):** of 169 claims in C4's run-1 answers, the judge marked 10 unsupported (6%). At every NLI threshold up to 0.5, **none** of the claims NLI would remove are ones the judge marked unsupported (0% precision); at 0.7–0.9 only 11–13% are. So on dev, NLI filtering removes supported content at every threshold, and C5 lowers correctness (0.60 → 0.57; 38% → 31% fully correct).
+- **MiniCheck tried (2026-12-06):** `python src/verify_nli.py --checker minicheck` uses `lytang/MiniCheck-DeBERTa-v3-Large`, a checker trained on real LLM claims (scores in `results/c5/minicheck_scores_*`). On a controlled set of 8 true / 6 false clean claims it was perfect, but on the real answers:
+
+  | Checker | AUC for flagging judge-unsupported claims (0.5 = chance) | At threshold 0.5 |
+  |---|---|---|
+  | NLI, DeBERTa-v3-base | 0.39 | removes 15 claims, 0 unsupported |
+  | MiniCheck, DeBERTa-v3-large | 0.59 | removes 22 claims, 2 unsupported (9%; base rate 6%) |
+
+  Neither checker reliably separates the few unsupported claims (10 of 169, all subtle conflicts) from supported ones. Caveats: only 10 unsupported claims, and the labels come from the judge, which Step 7.2 checks against a human.
+- **Decision pending** on how C5 enters the final ladder (see design log Section 10).
 
 ### ✅ Step 6.6 — C6: decline classifier
 - **Concept:** a RAG system should say "I don't know" when the documents don't contain the answer, rather than guessing. LLMs are unreliable at judging this themselves, so we train a small classifier on signals such as retrieval scores and NLI support.
